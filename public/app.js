@@ -15768,10 +15768,11 @@ function buildCreationPlanPreviewFormData() {
     formData.set("variationSeed", getCreationMarketingBatchVariationSeed(activeMarketingBatchScheme));
   }
   if (isCreationAiMarketingEnabled()) {
-    formData.set("imageCount", String(getCreationPlanPreviewImageCount(selectedRoles)));
+    const requestedCount = getCreationPlanPreviewImageCount(selectedRoles);
+    formData.set("imageCount", String(requestedCount));
     formData.set("targetLanguage", targetLanguage.value);
-    if (!state.creationRoleSelectionManuallyEdited) formData.set("selectedRoles", "[]");
-    else if (effectivePlan?.marketingPlan?.effectiveSelectedRoles) formData.set("selectedRoles", JSON.stringify(effectivePlan.marketingPlan.effectiveSelectedRoles));
+    const requestedRoles = state.creationRoleSelectionManuallyEdited ? selectedRoles.slice(0, requestedCount) : [];
+    formData.set("selectedRoles", JSON.stringify(requestedRoles));
   }
 
   return formData;
@@ -15796,6 +15797,8 @@ function buildCreationFormData({ sourceFormData = null, effectivePlanOverride = 
     formData.set("effectivePlan", JSON.stringify(effectivePlan));
     if (effectivePlan.promptPlanningMode === "ai-batch") {
       formData.set("imageCount", String(effectivePlan.carouselImageCount));
+      const roles = effectivePlan.marketingPlan?.effectiveSelectedRoles;
+      if (Array.isArray(roles)) formData.set("selectedRoles", JSON.stringify(roles));
       if (effectivePlan.marketingPlan?.variationSeed) formData.set("variationSeed", effectivePlan.marketingPlan.variationSeed);
     }
   }
@@ -16804,6 +16807,8 @@ async function runCreationMarketingBatchGeneration({ resume = false } = {}) {
         const generationFormData = sourceFormData;
         generationFormData.set("effectivePlan", JSON.stringify(planResult.plan));
         generationFormData.set("imageCount", String(planResult.plan.carouselImageCount ?? planResult.plan.imageCount));
+        const roles = planResult.plan.marketingPlan?.effectiveSelectedRoles;
+        if (Array.isArray(roles)) generationFormData.set("selectedRoles", JSON.stringify(roles));
         const queuedSet = buildCreationQueuedSet({ effectivePlanOverride: planResult.plan, sourceFormData, createdAt: nowIso() });
         queuedSet.listingAgentEnabled = sourceFormData.get("listingAgentEnabled") === "true";
         queuedSet.marketingBatch = {

@@ -92,6 +92,38 @@ test("方向去除首尾空白并随每套规划和入队快照传递", async ()
   assert.equal(view.scope.state.creation.marketingBatch.status, "completed");
 });
 
+test("批量入队按每套通过的图型校验，下一套仍按原始选择规划", async () => {
+  const { scope, requests, jobs } = harness();
+  scope.refs.creationMarketingBatchCountInput.value = "1";
+  const requested = ["hero", "product-detail", "effect-comparison", "size-capacity-fit", "spec-table", "usage-suggestion"];
+  const firstAccepted = requested.filter((role) => role !== "effect-comparison");
+  const buildForm = scope.buildCreationPlanPreviewFormData;
+  scope.buildCreationPlanPreviewFormData = () => {
+    const form = buildForm();
+    form.set("imageCount", String(requested.length));
+    form.set("selectedRoles", JSON.stringify(requested));
+    return form;
+  };
+  scope.requestCreationMarketingBatchPlan = async (form) => {
+    requests.push(form);
+    const effectiveSelectedRoles = requests.length === 1 ? firstAccepted : requested;
+    const imageCount = effectiveSelectedRoles.length;
+    const inputFingerprint = creationMarketingInputFingerprint({ ...Object.fromEntries(form), imageCount, selectedRoles: effectiveSelectedRoles });
+    return { plan: { carouselImageCount: imageCount, marketingPlan: { effectiveSelectedRoles, inputFingerprint } }, marketingProgress: {} };
+  };
+  await scope.runCreationMarketingBatchGeneration();
+
+  assert.equal(requests.length, 2);
+  assert.equal(jobs.length, 2);
+  for (const [index, { formData, set }] of jobs.entries()) {
+    assert.deepEqual(JSON.parse(requests[index].get("selectedRoles")), requested);
+    assert.equal(requests[index].get("imageCount"), "6");
+    assert.equal(formData.get("imageCount"), index === 0 ? "5" : "6");
+    assert.deepEqual(JSON.parse(formData.get("selectedRoles")), index === 0 ? firstAccepted : requested);
+    assert.equal(creationMarketingInputFingerprint(Object.fromEntries(formData)), set.marketingPlan.inputFingerprint);
+  }
+});
+
 test("留空或仅有空白不附加方向且仍完成 AI 批量规划", async () => {
   for (const direction of ["", " \n\t "]) {
     const view = harness(direction);

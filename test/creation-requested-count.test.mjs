@@ -91,6 +91,25 @@ test("partial Creation previews preserve the requested count and generate only f
   assert.equal(scope.refs.creationImageCountInput.value, "20", "queue submission preserves the selection");
 });
 
+test("重新规划保留手选图型的原始位置，生成只提交本套通过的图型", async () => {
+  const { scope } = await createCountHarness({ selectedCount: 6 });
+  const requested = ["hero", "product-detail", "effect-comparison", "size-capacity-fit", "spec-table", "usage-suggestion"];
+  const accepted = requested.filter((role) => role !== "effect-comparison");
+  scope.state.creationRoleSelectionManuallyEdited = true;
+  scope.getCreationSelectedRoles = () => requested;
+  scope.hydrateCreationEffectivePlan({
+    promptPlanningMode: "ai-batch", carouselImageCount: 5, platformSetOverrides: { imageCount: 5 },
+    marketingPlan: { selectedRoles: requested, effectiveSelectedRoles: accepted },
+  }, { preserveImageCount: true });
+
+  const preview = scope.buildCreationPlanPreviewFormData();
+  assert.equal(preview.get("imageCount"), "6");
+  assert.deepEqual(JSON.parse(preview.get("selectedRoles")), requested);
+  const generation = scope.buildCreationFormData();
+  assert.equal(generation.get("imageCount"), "5");
+  assert.deepEqual(JSON.parse(generation.get("selectedRoles")), accepted);
+});
+
 test("explicit record hydration still restores saved counts including zero", async () => {
   for (const count of [0, 15, 20]) {
     const { scope } = await createCountHarness();
