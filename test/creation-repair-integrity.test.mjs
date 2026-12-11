@@ -31,11 +31,25 @@ function finishImage(response) {
 
 before(async () => {
   root = await mkdtemp(join(tmpdir(), "creation-repair-integrity-"));
+  const identifiedRequests = new Set();
   upstream = createServer(async (request, response) => {
+    if (request.method !== "POST" || request.url !== "/v1/images/generations") {
+      response.writeHead(404).end();
+      return;
+    }
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
     const body = JSON.parse(Buffer.concat(chunks).toString());
-    requests.push({ body, authorization: request.headers.authorization, response });
+    const requestId = request.headers["x-client-request-id"];
+    requests.push({ body, authorization: request.headers.authorization, response, requestId });
+    if (body.prompt.includes("request-id-check") || body.prompt.includes("Request ID Review Mug")) {
+      if (!requestId || identifiedRequests.has(requestId)) {
+        response.writeHead(409, { "content-type": "application/json" });
+        response.end(JSON.stringify({ error: { code: "request_already_completed", message: "Use a unique request ID" } }));
+        return;
+      }
+      identifiedRequests.add(requestId);
+    }
     const marker = [...held.keys()].find((key) => body.prompt.includes(key));
     if (marker) held.set(marker, response);
     else if (body.prompt.includes("fail-upstream")) {
@@ -104,6 +118,36 @@ async function waitFor(check) {
 function assertSaved(events) {
   assert.ok(events.some((event) => event.name === "item_saved"), JSON.stringify(events));
 }
+
+test("direct suite generation and repair use unique client request IDs", async () => {
+  const data = new FormData();
+  for (const [key, value] of Object.entries({
+    productName: "Request ID Review Mug", productDescription: "A blue ceramic mug", imageCount: 2,
+    selectedRoles: JSON.stringify(["hero", "multi-angle"]), skuGenerationEnabled: false, infographicRebuildEnabled: false,
+    imageRoute: "b", directImageBaseUrl: baseUrl, directImageApiKey: "matching-provider-key",
+    directImageEndpointPath: "/images/generations", directImageModel: "gpt-image-2",
+    ratio: "1:1", size: "1024x1024", format: "png", generationConcurrency: 2, generationStartDelayMs: 200,
+  })) data.set(key, String(value));
+  const before = requests.length;
+  const response = await fetch(`${app.studioServerUrl}/api/creation/generate`, {
+    method: "POST", body: data, signal: AbortSignal.timeout(15000),
+  });
+  const wire = await response.text();
+  const generated = wire.split(/\r?\n\r?\n/).find((block) => block.startsWith("event: complete\n"));
+  const { set } = JSON.parse(generated.split("\n")[1].slice(6));
+  assert.equal(set.status, "completed", JSON.stringify(set.items.map(({ status, error }) => ({ status, error }))));
+  assert.equal(set.items.length, 2);
+  assertSaved(await repair(set, 0, "request-id-check"));
+  const generatedRequests = requests.slice(before);
+  for (const { body } of generatedRequests) {
+    assert.match(body.prompt, /^TEXT-ONLY GENERATION: Generate the image directly/u);
+    assert.doesNotMatch(body.prompt, /The primary product image defines appearance/u);
+  }
+  const ids = generatedRequests.map((entry) => entry.requestId);
+  assert.equal(ids.length, 3);
+  assert.ok(ids.every((id) => /^[a-f\d-]{36}-1$/.test(id)));
+  assert.equal(new Set(ids).size, ids.length);
+});
 
 test("repair rejects a different provider before sending credentials or changing the saved set", async () => {
   const set = await seed("provider-mismatch");

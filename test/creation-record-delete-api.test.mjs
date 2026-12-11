@@ -86,12 +86,16 @@ async function writeCreationSet(outputDir, setId, folderName) {
   };
 }
 
-test("local creation record deletion endpoint deletes a distinct batch and dedicated assets", async (t) => {
+test("local creation record deletion endpoint deletes 978 distinct sets and dedicated assets in one request", async (t) => {
   const tempRoot = await mkdtemp(join(tmpdir(), "creation-record-delete-api-"));
   const outputDir = join(tempRoot, "output");
   const localDataRootDir = join(tempRoot, "local-data");
   const deleted = await writeCreationSet(outputDir, "set-delete", "delete-me");
   const preserved = await writeCreationSet(outputDir, "set-keep", "keep-me");
+  const setIds = ["set-delete", ...Array.from({ length: 977 }, (_, index) => `batch-set-${index + 1}`)];
+  for (const setId of setIds.slice(1)) {
+    await writeCreationSet(outputDir, setId, setId);
+  }
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   const server = spawn(process.execPath, ["server.mjs"], {
@@ -119,17 +123,24 @@ test("local creation record deletion endpoint deletes a distinct batch and dedic
   });
   assert.equal(emptyResponse.status, 400);
 
+  const oversizedResponse = await fetch(`${baseUrl}/api/creation/sets/delete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ setIds: ["set-keep"], padding: "x".repeat(4 * 1024 * 1024) }),
+  });
+  assert.equal(oversizedResponse.status, 413);
+
   const response = await fetch(`${baseUrl}/api/creation/sets/delete`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ setIds: ["set-delete", "set-delete", "set-missing"] }),
+    body: JSON.stringify({ setIds: [...setIds, "set-delete", "set-missing"] }),
   });
   const payload = await response.json();
 
   assert.equal(response.status, 200, JSON.stringify(payload));
   assert.equal(payload.ok, true);
-  assert.equal(payload.deletedCount, 1);
-  assert.deepEqual(payload.deletedSetIds, ["set-delete"]);
+  assert.equal(payload.deletedCount, 978);
+  assert.deepEqual(payload.deletedSetIds, setIds);
   assert.deepEqual(payload.notFoundSetIds, ["set-missing"]);
   assert.equal(await pathExists(deleted.manifestPath), false);
   assert.equal(await pathExists(deleted.imageDir), false);

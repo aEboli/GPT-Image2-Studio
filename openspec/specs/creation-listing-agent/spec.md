@@ -17,18 +17,27 @@ The system SHALL generate one parent listing draft for the Creation set, using d
 - **THEN** the Listing Agent generates one main-product listing draft
 
 ### Requirement: Listing generation degrades when generated images fail
-The system SHALL use completed generated images when available and SHALL fall back to product inputs and manifest metadata when images are missing or failed.
+
+Listing Agent SHALL attach the readable completed images of the requested Creation set as visual inputs to the configured model. File names, image captions, and planned items alone MUST NOT count as visual inputs. The agent SHALL keep each attachment associated with its manifest item ID and use specific, demonstrated primary use scenes to guide the listing when relevant and allowed by the platform. Image artwork alone MUST NOT establish measurements, material, performance, or safety claims. The draft SHALL record its actual evidence mode and fall back to product inputs and manifest metadata when no generated image can be read.
 
 #### Scenario: Relevant generated images are available
-- **WHEN** the Creation set has completed generated images relevant to a SKU
-- **THEN** the Listing Agent uses those images as visual evidence
-- **AND** the saved draft marks `evidenceMode` as `image-backed` or `mixed`
+
+- **WHEN** the Creation set has readable completed images
+- **THEN** the Listing Agent attaches those pictures to the generation request
+- **AND** the saved draft marks `evidenceMode` as `image-backed` if all completed pictures are readable and `mixed` if some are unreadable
+
+#### Scenario: The completed images clearly demonstrate a primary use scene
+
+- **WHEN** the attached images primarily show the product being used in a specific scene and the scene is relevant to shoppers
+- **THEN** the generation instructions require that specific use in the title where platform rules allow it
+- **AND** the generation instructions require the relevant selling points, description, search terms, and equivalent multilingual titles to use the same scene
+- **AND** an observation can support a scene term during local cleanup only if it refers to attached image IDs
 
 #### Scenario: Generated images fail
-- **WHEN** all generated images for a Creation set fail or are missing
-- **THEN** the Listing Agent still generates conservative listing drafts from product name, description, selling points, dimensions, category path, SKU subjects, reference-role notes, planned prompts, and saved copy metadata
-- **AND** each saved draft marks `evidenceMode` as `input-only`
-- **AND** the draft includes a warning that generated images were unavailable
+
+- **WHEN** all generated images for a Creation set fail or are unavailable for reading
+- **THEN** the Listing Agent generates a conservative draft from the product inputs and saved metadata
+- **AND** the saved draft marks `evidenceMode` as `input-only` and includes a warning that generated images were unavailable
 
 ### Requirement: Listing fields obey strict length limits
 The system SHALL enforce a maximum of 500 characters for every generated field and every generated bullet item.
@@ -290,98 +299,6 @@ The system SHALL remove brand names, trademarks, store names, seller names and p
 - **THEN** canonical platform ID and policy version may remain in non-content metadata
 - **AND** the platform name does not appear in any Listing content field or Chinese counterpart
 
-### Requirement: Platform V1 Listing titles communicate evidence-backed value
-
-The system SHALL preserve the existing platform V1 title prompt behavior and old-style bilingual field contract. The prompt SHALL ask the title and `zhDisplay.title` to place product identity early and include supplied evidence-backed value and decision attributes within platform limits. It SHALL prohibit unsupported ranking, certification, medical, price, guarantee, refund, compatibility, performance, comparison, padding, and invented facts. Before acceptance, the system SHALL remove unsupported low-risk title terms and every unsupported blocking-claim match. A supported exact-evidence match SHALL remain when its rule permits exact evidence. The system SHALL repair a title emptied by cleanup with safe product identity text and SHALL NOT reject an otherwise normalizable direct response solely because of a removed title claim or title length.
-
-#### Scenario: Platform V1 prompt restores the prior field rules
-- **WHEN** a platform V1 Listing request is built
-- **THEN** the prompt retains the existing title ordering, evidence, completeness, bilingual, and platform-policy rules
-- **AND** it applies evidence-backed buyer-value rules to non-title fields instead of the former objective-only and fixed-label restrictions
-- **AND** it requests alignment between title and `zhDisplay.title` in identity, value, facts, quantity, and order
-
-#### Scenario: Title communicates supplied value and a resolved pain point
-- **WHEN** product evidence supplies a differentiating selling point and the buyer problem or purchase concern that it directly addresses
-- **THEN** the prompt places the core product phrase near the beginning
-- **AND** it requests the supplied selling point and a concise statement of the directly supported pain point resolution
-- **AND** it does not treat quantity, structure, color, model, or variant attributes alone as the preferred result while value evidence exists
-
-#### Scenario: Title adds supported decision attributes after the value phrase
-- **WHEN** product evidence supplies at least two distinct search-relevant or purchase-decision attributes in addition to the required title value
-- **AND** the resolved platform hard limits leave enough space
-- **THEN** the prompt requests two to four of the strongest supplied attributes after the required core
-- **AND** it may request additional distinct facts to reach the 120-character target
-- **AND** it prohibits repeated synonyms, restated value, unsupported filler, and prohibited dimensions or specifications
-
-#### Scenario: Platform length guidance conflicts with title completeness
-- **WHEN** a platform supplies a hard title limit and a recommended title range
-- **THEN** the prompt gives the hard character or byte limit precedence
-- **AND** the recommended range remains readability guidance rather than a direct-response acceptance gate
-
-#### Scenario: Source cannot support a title benefit or pain resolution
-- **WHEN** no traceable source evidence supports a differentiating benefit or resolved buyer pain point
-- **THEN** the prompt instructs the model to omit that unsupported relationship
-- **AND** the returned title may remain limited to supported identity, quantity, search intent, and other title-eligible facts
-
-#### Scenario: Platform hard title limit applies
-- **WHEN** the resolved platform has a hard character or UTF-8 byte limit
-- **THEN** the prompt requires the generated title to remain within that limit
-- **AND** lower-priority appended attributes are omitted before product identity or a supported value relationship
-
-#### Scenario: Structured suite evidence supplies title value when manual fields are empty
-- **WHEN** product description and manual selling points are empty
-- **AND** saved Creation items contain structured motivation, audience or use context, and supporting evidence focus
-- **THEN** the Listing source includes a bounded, deduplicated evidence block with the source role
-- **AND** it excludes objection text that only describes missing, disputed, or unverified facts
-- **AND** the prompt requires the title to select only a candidate directly supported by product or reference evidence
-
-#### Scenario: Evidence does not support a product outcome
-- **WHEN** product evidence does not supply a functional problem or outcome
-- **THEN** the prompt prohibits inventing one
-- **AND** it may instead express a purchase concern resolved by supplied quantity, option, variant, or package facts without adding title-prohibited dimensions or specifications
-
-#### Scenario: Functional wording appears outside the title
-- **WHEN** supplied evidence directly supports a conservative feature-to-benefit relationship outside `title` and `zhDisplay.title`
-- **THEN** the Platform V1 response is not rejected solely because it contains that supported functional or benefit wording
-- **AND** any separate unsupported blocking-claim match is removed before the direct response is returned
-
-#### Scenario: Concrete low-risk attribute is not supplied
-- **WHEN** a Platform V1 response adds a concrete attribute, construction detail, color, shape, material, or specific use context that is absent from traceable product and buyer-decision evidence
-- **THEN** the system removes the unsupported term from the public Listing content
-- **AND** it returns the remaining usable direct response without a deterministic or mock replacement
-
-#### Scenario: Title contains a high-risk claim
-- **WHEN** a title contains an unsupported ranking, certification, medical, price, guarantee, refund, compatibility, performance, comparison, or other configured blocking claim
-- **THEN** the system removes the complete matched content and repairs the title if needed
-- **AND** it returns the remaining direct model draft without a generation error, deterministic fallback, or mock replacement
-
-#### Scenario: Transient upstream failure retains a safe recognized product identity
-- **WHEN** a localized Listing request receives a transient upstream failure
-- **THEN** the failure is returned to the caller without deriving a product identity or title
-- **AND** no generic or recognized-product fallback Listing is created
-
-#### Scenario: Evidence-rich title uses the explicit English target
-- **WHEN** the source supplies enough distinct traceable title facts to express a natural title of at least 120 English characters
-- **AND** the resolved platform has no hard character or UTF-8 byte title limit below 120
-- **THEN** the prompt targets at least 120 English characters
-- **AND** it requests supported product details and use context without repeated synonyms or generic filler
-
-#### Scenario: A short evidence-rich model title remains usable
-- **WHEN** a platform V1 model response supplies fewer than 120 English title characters for a source that qualifies for the target
-- **AND** the normalized draft retains the minimum bilingual shape after claim sanitization
-- **THEN** the short title does not cause a generation error
-- **AND** the direct model draft is returned without a fallback
-
-#### Scenario: Platform hard title limit is below the target
-- **WHEN** the resolved platform hard character or UTF-8 byte title limit is below 120
-- **THEN** the platform hard limit takes precedence in the prompt
-- **AND** a title is not rejected solely because it contains fewer than 120 English characters
-
-#### Scenario: Evidence cannot support 120 characters naturally
-- **WHEN** the source supplies too few distinct title facts to reach 120 characters without repetition, padding, or invention
-- **THEN** the system may return a shorter title
-- **AND** it does not invent use contexts, attributes, benefits, package facts, or performance claims to satisfy the target
-
 ### Requirement: Platform V1 non-title Listing fields provide complete objective information
 
 The system SHALL instruct platform V1 generation to make `sellingPoints`, `painPoints`, `fiveBullets`, `description`, `backendSearchTerms`, `keywordBuckets`, and their Simplified Chinese counterparts complete, distinct, useful, natural, buyer-facing, and evidence-backed. The prompt SHALL prohibit internal workflow language, unsupported competitor comparisons, blocking claims, question-and-answer pain points, duplicate decision points, and unsupported outcomes. Count, label, sentence-form, bilingual-count, and keyword-population rules SHALL remain generation quality targets rather than direct-response failure gates. Before returning a usable response, the system SHALL remove unsupported low-risk evidence terms and every unsupported match from the configured blocking claim rules. A blocking-claim keyword, phrase, or emptied keyword field SHALL NOT reject the response.
@@ -610,45 +527,6 @@ Newly generated and regenerated Listing drafts SHALL exclude internal product pa
 - **THEN** the system removes the complete identifier without leaving a numeric fragment
 - **AND** it repairs the empty title from a sanitized source product identity or `Product` / `商品`
 
-### Requirement: Short generated Listing titles reuse safe response content
-
-After a newly generated or regenerated Listing response has completed no-brand, unsupported-evidence, blocking-claim, and internal-part-number cleanup, the system SHALL extend an English title that remains below the resolved platform recommendation when same-language sanitized response content supplies distinct supported information. The extension SHALL extract title-appropriate keywords or short phrases from cleaned selling points, five bullets, pain points, description, backend search terms, and keyword buckets; SHALL omit generic structural field labels; SHALL allow a concise same-language lead label only when the label itself expresses a traceably supported product attribute; SHALL remove sentence punctuation; SHALL avoid copying an unbroken prose paragraph when a shorter sentence, clause, word, or phrase boundary is available; and SHALL avoid repeated title concepts. Appended English content SHALL preserve complete word boundaries, while Simplified Chinese content SHALL use cleaned `zhDisplay` text and Chinese punctuation or bounded phrase boundaries. The result SHALL obey the platform hard character and UTF-8 byte limits plus the universal field ceiling. A lack of safe extension content SHALL NOT fail, retry, or replace the accepted response. The Simplified Chinese reference title SHALL NOT use the evidence-rich 120-English-character target.
-
-#### Scenario: Safe response content can complete a short title
-
-- **WHEN** a model returns a usable title below the platform recommended minimum
-- **AND** cleaned selling points, bullets, pain points, description, or search fields contain distinct same-language supported product information
-- **THEN** the completed title appends enough non-duplicate safe keywords or short phrases to reach the applicable target when possible
-- **AND** the result does not exceed a platform character or UTF-8 byte hard limit
-
-#### Scenario: Prose fields are converted to title phrases
-
-- **WHEN** a completion source contains a traceably supported semantic lead label, a generic structural label, a long English sentence, or consecutive Chinese clauses without spaces
-- **THEN** the supported semantic lead label may remain eligible while the generic structural label and sentence punctuation are removed
-- **AND** a semantic lead label without traceable source support is omitted
-- **AND** the system does not copy the complete source paragraph into the title when a shorter boundary is available
-- **AND** an English phrase is not truncated inside a word
-
-#### Scenario: Evidence-rich English response is shorter than 120 characters
-
-- **WHEN** the source supplies at least six distinct Listing evidence aliases
-- **AND** the platform has no hard title limit below 120
-- **AND** the cleaned accepted response contains enough distinct English content
-- **THEN** the completed English title reaches at least 120 characters without another model request
-- **AND** its appended content contains no internal part number
-
-#### Scenario: Safe extension content is unavailable
-
-- **WHEN** a short accepted title has no distinct cleaned same-language response content that can extend it
-- **THEN** the system retains the shorter title as completed
-- **AND** it does not retry, invent filler, or fail the Listing
-
-#### Scenario: Low title limit takes precedence
-
-- **WHEN** the resolved platform hard title limit is below the general completeness target
-- **THEN** title completion stops at that hard limit
-- **AND** lower-priority candidate content is omitted
-
 ### Requirement: Listing claim filtering separates ordinary attributes from qualification-sensitive performance terms
 
 The system SHALL treat sourced ordinary product attributes such as portable design and USB charging as usable Listing facts rather than configured blocking claims. These ordinary attributes SHALL still be removed from public English and Simplified Chinese Listing fields when they are absent from traceable source evidence. The evidence gate SHALL recognize configured conservative English and Simplified Chinese equivalents for these ordinary attributes. The system SHALL remove qualification-sensitive high-power, high-brightness, and waterproof wording and configured equivalents from every public V1 and V2 English and Simplified Chinese Listing field even when ordinary product text repeats that wording, because the system has no verified qualification-evidence object. Removing any such content SHALL NOT retry, reject, or replace an otherwise usable Listing response.
@@ -780,3 +658,111 @@ The system SHALL request and preserve a `deDisplay` object alongside existing Li
 - **AND** 不以英文、德文或中文冒充缺失译文，不自动调用模型补译
 - **AND** 缺失新增标题译文不触发额外重试或新的验收阻断
 - **AND** 用户明确重新生成时请求新的标题语言契约
+
+### Requirement: Platform V1 Listing 标题优先呈现有依据的核心商品词
+
+系统 SHALL 按已解析的平台顺序和限制生成标题，优先呈现准确核心商品词，并从有依据的差异属性、数量、变体和相关使用场景中择要表达。标题 SHALL 使用目标语言自然组织，并依据产品事实表达买家价值。推荐长度 SHALL 作为写作指导。系统 SHALL 接受包含完整商品信息的自然短标题，并在同一次请求的标题转换中完成禁用词、内部编号和风险主张的清理。可用响应 SHALL 输出为 `completed`。
+
+#### Scenario: 核心商品词靠前
+
+- **WHEN** 来源提供明确的商品身份和多个有依据的属性
+- **THEN** 提示要求按平台顺序尽早呈现核心商品词
+- **AND** 按相关性选择差异属性和使用场景，合并同义及重复信息
+
+#### Scenario: 证据较多但标题已完整
+
+- **WHEN** 来源包含至少六项独立证据，模型返回少于 120 字符且商品信息完整的英文标题
+- **THEN** 系统保留清理后的自然标题并直接返回可用草稿
+- **AND** 其他 Listing 字段可独立承载相应详细信息
+
+#### Scenario: 推荐长度大于自然标题长度
+
+- **WHEN** 模型标题较短且已表达核心商品词与主要差异
+- **THEN** 标题转换按已生成标题完成事实与风险清理
+- **AND** 该标题独立于卖点、五点、痛点、描述和关键词字段的补长候选
+
+#### Scenario: 平台限制要求精简
+
+- **WHEN** 已解析的平台提供字符或 UTF-8 字节标题上限
+- **THEN** 提示明确要求全部标题遵守相应限制
+- **AND** 信息选择优先保留商品身份和最有区分度的已证实属性
+
+#### Scenario: 来源支持的买家价值可进入标题
+
+- **WHEN** 来源明确支持差异功能及其直接相关的使用价值
+- **THEN** 模型可在商品词之后简洁表达该功能或价值
+- **AND** 每项主张受对应证据和风险规则约束
+
+#### Scenario: 手动卖点为空而套图资料有证据
+
+- **WHEN** 手动商品描述和卖点为空，套图提供可追溯的结构、场景或使用资料
+- **THEN** 提示使用有来源角色的去重证据选择标题信息
+- **AND** 存疑或缺失信息按未知信息处理
+
+#### Scenario: 翻开指尖有结构证据
+
+- **WHEN** 来源只明确支持拇指与食指翻开后露出指尖操作手机
+- **THEN** 提示要求使用对应的指尖开口结构描述
+- **AND** 触屏面料能力须由对应功能资料支持
+
+#### Scenario: 事实清理后标题为空
+
+- **WHEN** 风险和身份清理移除了标题的全部可读内容
+- **THEN** 系统通过现有安全商品身份路径修复标题
+- **AND** 可用草稿经同一次响应转换后返回
+
+#### Scenario: 非标题字段表达有依据的价值
+
+- **WHEN** 卖点、痛点、五点或描述包含有依据的功能与使用价值
+- **THEN** 各字段执行对应事实与风险规则
+- **AND** 可用响应直接返回
+
+#### Scenario: 标题使用无依据的具体属性或场景
+
+- **WHEN** 模型加入来源不支持的具体属性、结构、颜色、材质或使用场景
+- **THEN** 系统通过已有事实校验清理已识别的无依据内容
+- **AND** 可用响应直接返回
+
+#### Scenario: 生成服务失败
+
+- **WHEN** Listing 请求因上游错误失败
+- **THEN** 系统返回实际错误
+- **AND** 现有草稿保持可用
+
+### Requirement: 普通商品前缀经品牌清理后保留核心搜索词
+
+系统 SHALL 将 `Heated`、`Rechargeable` 等受支持的普通商品描述前缀作为商品词处理，并在同词被来源明确声明为品牌或被用户列入禁用词时执行明确身份与禁用规则。
+
+#### Scenario: 加热手套名称以大写普通词开头
+
+- **WHEN** 商品名称为 `Heated Gloves` 且来源支持加热功能
+- **THEN** 普通前缀推断保留 `Heated` 核心商品词
+- **AND** 输出标题可使用 `Heated Gloves`
+
+#### Scenario: 普通前缀被明确禁用
+
+- **WHEN** 来源明确将某词声明为品牌或用户在 `forbiddenTerms` 中禁用该词
+- **THEN** 标题清理执行该明确限制
+- **AND** 普通商品前缀集合的成员资格服从明确限制
+
+### Requirement: 全部 Listing 标题语言执行本地化风险清理
+
+系统 SHALL 对 `title`、`deDisplay.title`、`zhDisplay.title` 和 `titleTranslations.es/fr/it/pl` 应用标题写作限制。促销、免费配送及主观排名的常见本地化短语 SHALL 被移除，认证、医疗、安全、兼容、性能及其他已有风险规则 SHALL 按对应证据条件处理。清理 SHALL 使用词或完整短语边界，并保留可读的正常商品内容、数量和语言字符。
+
+#### Scenario: 七语标题包含主观排名或配送促销
+
+- **WHEN** 任一标题包含其语言中的最佳、销量第一或免费配送等常见表达
+- **THEN** 系统移除完整匹配的风险短语
+- **AND** 其余可读商品内容作为同一次请求的标题结果返回
+
+#### Scenario: 标题包含须按证据处理的主张
+
+- **WHEN** 某语种标题包含对应已配置认证、医疗、安全、兼容或性能规则的表述
+- **THEN** 系统执行该规则的证据条件和完整短语清理
+- **AND** 清理结果纳入可用草稿
+
+#### Scenario: 普通商品事实与本地字符保留
+
+- **WHEN** 来源支持加热、充电或可翻开指尖，标题使用自然当地表达及重音字符
+- **THEN** 风险清理保留对应正常商品事实、数量和可读语言字符
+- **AND** 保存、读取和导出保留清理后的各语言标题

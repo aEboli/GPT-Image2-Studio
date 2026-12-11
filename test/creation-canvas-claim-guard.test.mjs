@@ -46,7 +46,7 @@ test("a plan never renders removed claims into any carousel prompt", () => {
     productName: "婴儿软勺",
     productDescription: "食品级硅胶 安全无毒 圆角设计",
     sellingPoints: ["安全无毒材质", "食品级认证", "呵护宝宝肠胃"],
-    industryTemplate: "category:C03-001-001-002",
+    industryTemplate: "category:4883",
   });
   const items = carouselItems(plan);
   const riskTerms = ["安全", "无毒", "食品级", "认证", "呵护", "肠胃"];

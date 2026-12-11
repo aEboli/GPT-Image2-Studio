@@ -67,18 +67,30 @@ test("fifty concurrent suite reservations receive fifty distinct agents", async 
 
 test("white, render and text-free tasks adapt the persona without overriding their hard rules", () => {
   const agent = createCreationMarketingAgentSelector({ random: () => 0 })();
-  const white = buildCreationMarketingArtDirection(agent, { imageType: "clean-catalog-main" });
+  const white = buildCreationMarketingArtDirection(agent, { imageType: "clean-catalog-main", strictWhite: true });
   assert.match(white, /255\/255\/255/);
   assert.match(white, /No props, effects, graphics, text or cropping/);
   assert.ok(!white.includes(agent.profile.scene));
   assert.ok(!white.includes(agent.profile.palette));
   const render = buildCreationMarketingArtDirection(agent, { role: "atmosphere", marketingAssignment: { creativeBrief: { visual_form: "commercial-cg" } } });
-  assert.match(render, /no environmental scenery or colored background/);
+  assert.match(render, /choose a setting suited to the product/);
   assert.match(render, /No added typography/);
-  assert.ok(!render.includes(agent.profile.palette));
+  assert.ok(render.includes(agent.profile.palette));
   const textFree = buildCreationMarketingArtDirection(agent, { textPolicy: "none" });
   assert.match(textFree, /No added typography/);
   assert.ok(textFree.includes(agent.profile.palette));
+});
+
+test("an assigned opening sends its framing without the conflicting campaign composition", () => {
+  const agent = { profile: { composition: "Show the complete product silhouette", palette: "cool white", lighting: "soft side light", typography: "fine type" } };
+  const { input, payload } = marketingPlanFixture(4);
+  const storyboard = { sourceIndex: 2 };
+  const opening = payload.items[1];
+  opening.creative_brief.framing = "Only the wrist enters from the left edge, fingers outside the frame";
+  const plan = applyCreationMarketingPlan(buildCreationPlan(input), payload, { count: 4, referenceCount: 1, primaryIndex: 1, creativeAgent: agent, storyboardStart: storyboard });
+  assert.ok(plan.items[1].prompt.includes(opening.creative_brief.framing));
+  assert.ok(!plan.items[1].prompt.includes(agent.profile.composition));
+  assert.ok(plan.items[0].prompt.includes(agent.profile.composition));
 });
 
 test("different agents reach the model context and actual prompts, then survive freezing, storage and repair", async () => {
@@ -102,7 +114,9 @@ test("different agents reach the model context and actual prompts, then survive 
     assert.ok(plan.items[0].prompt.includes(profile.composition));
     assert.ok(plan.items[0].prompt.includes(profile.palette));
     assert.ok(plan.items[0].prompt.includes(profile.lighting));
-    assert.ok(plan.items[0].prompt.includes(profile.typography));
+    assert.ok(!plan.items[0].prompt.includes(profile.typography));
+    assert.match(plan.items[0].prompt, /simple setting with materials and lighting/);
+    assert.equal(plan.items[0].textPolicy, "none");
     assert.ok(!plan.items[0].prompt.includes(profile.name));
     const frozen = buildCreationSubmittedPlan({ effectivePlan: JSON.stringify(plan) });
     const stored = normalizeCreationSetManifest({ ...plan, setId: "agent-set", effectivePlan: plan });

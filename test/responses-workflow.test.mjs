@@ -1413,6 +1413,26 @@ test("direct image edit walks the fallback ladder when the relay rejects every m
   assert.ok(statusMessages.some((message) => message.includes("只接受单张参考图")));
 });
 
+test("direct image edit requiring all references stops before a single-image fallback", async () => {
+  const requests = [];
+  await assert.rejects(requestDirectImageGeneration({
+    baseUrl: "https://relay.example.test/v1",
+    endpointPath: "images/edits",
+    apiKey: "relay-key",
+    prompt: "Create one information fusion image.",
+    referenceImages: ["subject.png", "information.png"].map((filename) => ({ filename, mimeType: "image/png", base64: "cHJvZHVjdA==" })),
+    requireAllReferenceImages: true,
+    size: "1024x1024",
+    format: "png",
+    imageModel: "gpt-image-2",
+    async fetchImpl(_url, init) {
+      requests.push(init.body);
+      return new Response(JSON.stringify({ error: { code: "bad_request", message: "image file or image_url is required" } }), { status: 200 });
+    },
+  }), /未接受多张参考图/u);
+  assert.deepEqual(requests.map((body) => body.getAll("image[]").length + body.getAll("image").length), [2, 2]);
+});
+
 test("direct image generation treats an HTTP 200 error body as a failure", async () => {
   const requests = [];
   await assert.rejects(

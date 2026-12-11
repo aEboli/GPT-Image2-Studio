@@ -32,7 +32,7 @@ function assertFrozen(plan) {
 test("unresolved visual quality suggestions remain usable after the bounded repair budget", async () => {
   const { input, payload } = marketingPlanFixture(4);
   payload.items[1].creative_brief.effect_visual = "";
-  payload.items[1].prompt = "完整商品白底摄影，旁边列出已有参数。";
+  payload.items[1].prompt = "在冬季装备整理台上拍摄完整商品，旁边列出已有参数。";
   const events = [];
   let calls = 0;
   const plan = await requestCreationMarketingPlan({ input, referenceImages, config, onProgress: (event) => events.push(event), fetchImpl: async () => {

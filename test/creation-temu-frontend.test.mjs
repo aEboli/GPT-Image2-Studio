@@ -440,7 +440,7 @@ test("Temu export frontend keeps the record refresh binding and HTML form contra
   ]);
 
   assert.match(app, /from "\/lib\/creation-temu-export-ui\.mjs"/u);
-  assert.match(app, /from "\/lib\/creation-record-list-model\.mjs(?:\?[^"]+)?"/u);
+  assert.match(app, /from "\/lib\/creation-record-browser\.mjs(?:\?[^"]+)?"/u);
   assert.match(app, /creationRecordTemuExportController\.syncControls\(temuStartBlocked, checkedCount\)/u);
   assert.doesNotMatch(app, /filterCreationRecordSets\(\)\.slice\(0, 60\)/u);
   const libSource = await readFile(new URL("../lib/creation-temu-export-ui.mjs", import.meta.url), "utf8");
@@ -449,7 +449,7 @@ test("Temu export frontend keeps the record refresh binding and HTML form contra
   // 捕获阶段这一位行为测试观察不到（替身直接向 document 派发，冒泡监听也会通过），只能钉源码。
   assert.match(libSource, /documentRef\.addEventListener\?\.\("pointerdown", handleDisabledExportPress, true\);/u);
   assert.match(app, /creationRecordRefreshButton\.addEventListener\("click", refreshCreationRecordSets\)/u);
-  assert.match(app, /\.finally\(\(\) => \{\s*creationRecordRefreshPromise = null;\s*renderCreationRecordView\(\);\s*\}\)/u);
+  assert.match(app, /refreshSets: \(\) => refreshCreationRecordSets\(\)/u);
   assert.match(html, /id="creationRecordExportTemuButton"/u);
   assert.match(html, /id="creationRecordExportTemuButton"[^>]*>temuexcel导出工作台</u);
   assert.match(html, /id="creationRecordTemuExportDialog"/u);

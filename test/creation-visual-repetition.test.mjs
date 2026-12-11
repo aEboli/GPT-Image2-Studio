@@ -81,8 +81,8 @@ test("the same floating heat render shares its repeat budget across hero, functi
   const plan = apply(floatingRenders());
   assert.deepEqual(duplicates(plan).map((issue) => issue.itemId), ["ai-5"]);
   const final = finalizeCreationMarketingQuality(plan, auditCreationMarketingQuality(plan));
-  assert.equal(final.items[4].evidenceBlocked, true);
-  assert.equal(final.pendingAdjustmentCount, 1);
+  assert.equal(final.items[4].enabled, true);
+  assert.equal(final.pendingAdjustmentCount, 0);
   assert.deepEqual(buildCreationSubmittedPlan({ effectivePlan: JSON.stringify(final) }).items.map((item) => item.prompt), final.items.map((item) => item.prompt));
 });
 
@@ -105,7 +105,7 @@ test("the frame camera takes precedence over the campaign composition vocabulary
   const instruction = buildCreationMarketingArtDirection(agent, { marketingAssignment: { creativeBrief: { framing, visual_form: "use-scene" } } });
   assert.ok(instruction.includes(framing));
   assert.match(instruction, /frame.*takes priority|takes priority.*frame/iu);
-  const white = buildCreationMarketingArtDirection(agent, { imageType: "clean-catalog-main", marketingAssignment: { creativeBrief: { framing } } });
+  const white = buildCreationMarketingArtDirection(agent, { imageType: "clean-catalog-main", strictWhite: true, marketingAssignment: { creativeBrief: { framing } } });
   assert.ok(!white.includes(framing));
   assert.match(CREATION_MARKETING_PLAN_INSTRUCTION, /手部近景.*虚化背景/u);
 });
@@ -142,46 +142,17 @@ test("camera variation preserves locked and explicitly selected image directions
   assert.deepEqual(auditCreationMarketingQuality(plan, { selectedRoles: plan.items.map((item) => item.role) }).issues.filter((issue) => issue.code === "layout-repetition"), []);
 });
 
-for (const repaired of [true, false]) {
-  test(`camera rhythm ${repaired ? "repairs only surplus closeups" : "stays advisory after bounded repairs"}`, async () => {
-    const fixture = closeupScenes();
-    const replacements = structuredClone(fixture.payload.items.slice(5));
-    if (repaired) replacements.forEach((row, index) => {
-      row.creative_brief.framing = index ? "平视中景，人物与行李关系清楚" : "环境全景，人物与门廊同框";
-      row.prompt = `以真实参考手套${row.creative_brief.action}，${row.creative_brief.framing}，保留实物结构。`;
-    });
+for (const [makeFixture, issueCode, count] of [[closeupScenes, "layout-repetition", 7], [nearPrompts, "duplicate-task", 4]]) {
+  test(issueCode + " keeps every camera setup available from the first draft", async () => {
+    const fixture = makeFixture();
     let calls = 0;
-    const plan = await requestCreationMarketingPlan({ input: fixture.input, referenceImages, config, fetchImpl: async (_url, init) => {
+    const plan = await requestCreationMarketingPlan({ input: fixture.input, referenceImages, config, fetchImpl: async () => {
       calls += 1;
-      if (calls === 1) return Response.json({ output_text: JSON.stringify(fixture.payload) });
-      const context = JSON.parse(JSON.parse(init.body).input[0].content[1].text);
-      assert.deepEqual(context.repair_request.target_item_ids, ["ai-6", "ai-7"]);
-      return Response.json({ output_text: JSON.stringify({ suite_strategy: fixture.payload.suite_strategy, items: replacements }) });
+      return Response.json({ output_text: JSON.stringify(fixture.payload) });
     } });
-    assert.equal(calls, repaired ? 2 : 3);
-    assert.equal(plan.imageCount, 7);
-    assert.equal(plan.pendingAdjustmentCount, 0);
-    assert.equal(plan.marketingPlan.quality.issues.filter((issue) => issue.code === "layout-repetition").length, repaired ? 0 : 2);
-    assert.deepEqual(plan.items.slice(0, 5).map((item) => item.prompt), apply(fixture, plan.marketingPlan.creativeAgent).items.slice(0, 5).map((item) => item.prompt));
-  });
-}
-
-for (const repaired of [true, false]) {
-  test(`near visual duplicates ${repaired ? "repair locally" : "remain blocked after two repairs"}`, async () => {
-    const fixture = nearPrompts();
-    const replacement = structuredClone(fixture.payload.items[3]);
-    replacement.prompt = "Photograph the reference gloves adjusting a scarf, side-on medium view including the person and doorway.";
-    let calls = 0;
-    const plan = await requestCreationMarketingPlan({ input: fixture.input, referenceImages, config, fetchImpl: async (_url, init) => {
-      calls += 1;
-      if (calls === 1) return Response.json({ output_text: JSON.stringify(fixture.payload) });
-      const context = JSON.parse(JSON.parse(init.body).input[0].content[1].text);
-      assert.deepEqual(context.repair_request.target_item_ids, ["ai-4"]);
-      assert.equal(context.repair_request.accepted_items.find((item) => item.item_id === "ai-3").prompt, fixture.payload.items[2].prompt);
-      return Response.json({ output_text: JSON.stringify({ suite_strategy: fixture.payload.suite_strategy, items: [repaired ? replacement : fixture.payload.items[3]] }) });
-    } });
-    assert.equal(calls, repaired ? 2 : 3);
-    assert.equal(plan.pendingAdjustmentCount, repaired ? 0 : 1);
-    assert.deepEqual(plan.items.slice(0, 3).map((item) => item.prompt), apply(fixture, plan.marketingPlan.creativeAgent).items.slice(0, 3).map((item) => item.prompt));
+    assert.equal(calls, 1);
+    assert.equal(plan.imageCount, count);
+    assert.ok(plan.marketingPlan.quality.issues.some((issue) => issue.code === issueCode && issue.severity === "warning"));
+    assert.deepEqual(plan.items.map((item) => item.prompt), apply(fixture, plan.marketingPlan.creativeAgent).items.map((item) => item.prompt));
   });
 }

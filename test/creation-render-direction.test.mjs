@@ -79,7 +79,8 @@ test("AI functional renders explicitly build product volume instead of merely ad
   assert.match(item.prompt, /sculpted 3D\/CG asset/iu);
   assert.match(item.prompt, /not a photographic cutout with decorative light trails/iu);
   assert.match(item.prompt, /material-specific roughness/iu);
-  assert.match(item.prompt, /RGB 255\/255\/255/u);
+  assert.match(item.prompt, /coherent setting with a surface, material, or environmental cue suited to the specific product/iu);
+  assert.doesNotMatch(item.prompt, /RGB 255\/255\/255/u);
 });
 
 test("template functional renders adapt photographic styles to supported dimensional effects", () => {

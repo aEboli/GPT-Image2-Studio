@@ -74,6 +74,7 @@ function getTemuExportDomRefs(documentRef) {
 }
 
 function countLocalSkuRows(set) {
+  if (Number.isFinite(set?.skuCount)) return set.skuCount;
   const skuIds = new Set(
     (Array.isArray(set?.items) ? set.items : [])
       .filter((item) => cleanString(item?.role) === "sku")
@@ -86,6 +87,7 @@ function countLocalSkuRows(set) {
 }
 
 function countLocalImages(set) {
+  if (Number.isFinite(set?.imageCount) && !Array.isArray(set.items)) return set.imageCount;
   return (Array.isArray(set?.items) ? set.items : []).filter((item) =>
     [item?.relativePath, item?.publicUrl, item?.temuPublicUrl, item?.imageUrl].some((value) => cleanString(value)),
   ).length;

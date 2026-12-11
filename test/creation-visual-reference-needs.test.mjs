@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyCreationMarketingPlan } from "../lib/creation-marketing-plan.mjs";
+import { applyCreationMarketingPlan, buildCreationMarketingContext, CREATION_MARKETING_PLAN_INSTRUCTION, CREATION_MARKETING_REPAIR_INSTRUCTION } from "../lib/creation-marketing-plan.mjs";
 import { buildCreationPlan, buildCreationSubmittedPlan, applyCreationPlanEvidenceRequirements } from "../lib/creation-planner.mjs";
 import { buildCreationItemReferenceImages, buildCreationGenerationReferenceImageLabels } from "../lib/creation-reference-labels.mjs";
-import { auditCreationMarketingQuality, finalizeCreationMarketingQuality } from "../lib/creation-marketing-quality.mjs";
+import { auditCreationMarketingQuality, createCreationMarketingBatchReview, finalizeCreationMarketingQuality } from "../lib/creation-marketing-quality.mjs";
 import { normalizeCreationSetManifest } from "../lib/creation-store.mjs";
 import { buildCreationRepairPlan, selectCreationRepairItems } from "../lib/creation-repair.mjs";
 import { marketingPlanFixture } from "./fixtures/creation-marketing-plan.mjs";
@@ -20,7 +20,7 @@ function fixture(imageType = "clean-catalog-main") {
   input.productInsights.confirmed_facts.find((fact) => fact.id === "fingers").reference_indexes = [3];
   Object.assign(payload.items[0], {
     image_type: imageType, reference_indexes: [1, 2, 3],
-    prompt: "完整一双手套，纯白背景，无新增文字，保留真实外观。",
+    prompt: "冬季装备台上拍摄卡其色手套，无新增文字，保留真实外观。",
   });
   const base = buildCreationPlan(input);
   const images = ["gloves.png", "control.png", "operation.png"].map((filename, index) => ({
@@ -49,6 +49,169 @@ test("verified text parameters do not force information cards into generation", 
   assert.ok(item.marketingAssignment.factIds.includes("runtime"));
 });
 
+test("automatic storyboard information pages keep parameter facts without attaching marketing cards", () => {
+  const { base, payload, images } = fixture();
+  const battery = base.productInsights.confirmedFacts.find((fact) => fact.id === "battery");
+  Object.assign(battery, { kind: "spec", text: "标示容量 3000 mAh", referenceIndexes: [3] });
+  const row = payload.items[1];
+  Object.assign(row, {
+    image_type: "spec-table", audience_ids: [], selling_point_ids: [], pain_point_ids: [], recommendation_ids: [],
+    prompt: '左侧用画布标注 3000 mAh，右侧是完整单只手套。标语："核对标示容量"。',
+    fact_ids: ["battery"],
+    reference_needs: [{ reference_index: 3, purpose: "detail", fact_ids: ["battery"], reason: "容量标示和参考卡片样式" }],
+  });
+  Object.assign(row.creative_brief, { visual_form: "information-layout", text_density: "structured", effect_visual: "" });
+  const apply = () => applyCreationMarketingPlan(base, payload, {
+    count: 4, referenceCount: 3, primaryIndex: 1, referenceImages: images, storyboardStart: { sourceIndex: 2 },
+  });
+  const plan = apply();
+  const item = plan.items[1];
+  assert.equal(item.marketingAssignment.suitePage, "information");
+  assert.deepEqual(item.referenceSelection.referenceIndexes, [1]);
+  assert.deepEqual(plan.productInsights.confirmedFacts.find((fact) => fact.id === "battery").referenceIndexes, [3]);
+  assert.match(item.prompt, /3000 mAh/);
+  assert.match(item.prompt, /CAPACITY LABEL:.*once as flat typography.*free of tag edges, strings, shadows, icons and any physical prop/u);
+  assert.match(item.prompt, /scope qualification on a separate readable line immediately below the value/u);
+  assert.ok(item.prompt.indexOf("CAPACITY LABEL:") < item.prompt.indexOf(row.prompt));
+  assert.doesNotMatch(item.prompt, /If only a value or label is assigned, use that label alone/u);
+  assert.match(item.prompt, /Do not add generic headlines, benefit taglines, temperature badges/u);
+
+  battery.kind = "function";
+  assert.match(apply().items[1].prompt, /CAPACITY LABEL:.*once as flat typography/u);
+
+  row.fact_ids.push("fingers");
+  row.reference_needs.push({ reference_index: 3, purpose: "state", fact_ids: ["fingers"], reason: "展示已知的实际露指状态" });
+  assert.deepEqual(apply().items[1].referenceSelection.referenceIndexes, [1, 3]);
+  base.productInsights.confirmedFacts.push({
+    id: "phone-contact", kind: "usage", text: "裸露食指接触手机屏幕。", referenceIndexes: [3],
+  });
+  assert.match(apply().items[1].prompt, /Leave the reference's phone and its touchscreen outside the frame/u);
+  const capacityPrompt = row.prompt;
+  row.prompt = "裸露食指接触手机屏幕。" + row.prompt;
+  assert.doesNotMatch(apply().items[1].prompt, /Leave the reference's phone/u);
+  row.prompt = capacityPrompt;
+
+  base.referenceImageRoles.find(({ index }) => index === 3).role = "dimensions";
+  Object.assign(battery, { kind: "spec", text: "标准 22 cm × 11 cm，加大 24 cm × 12 cm" });
+  Object.assign(row, {
+    image_type: "dimension-fit",
+    prompt: '两列对比标准码 22 cm × 11 cm 与加大码 24 cm × 12 cm。标语："对照两种尺码"。',
+    fact_ids: ["battery"],
+    reference_needs: [{ reference_index: 3, purpose: "detail", fact_ids: ["battery"], reason: "核对标准和加大尺码数值" }],
+  });
+  const dimensionPlan = apply();
+  assert.deepEqual(dimensionPlan.items[1].referenceSelection.referenceIndexes, [1]);
+  assert.match(dimensionPlan.items[1].prompt, /MEASUREMENT LAYOUT:.*render each value once.*Keep the assigned sample arrangement/u);
+  assert.match(dimensionPlan.items[1].prompt, /22 cm × 11 cm.*24 cm × 12 cm/u);
+  assert.deepEqual(dimensionPlan.productInsights.confirmedFacts.find(({ id }) => id === "battery").referenceIndexes, [3]);
+  row.reference_needs[0].purpose = "variant";
+  assert.deepEqual(apply().items[1].referenceSelection.referenceIndexes, [1]);
+
+  const dimensionPrompt = row.prompt;
+  row.image_type = "detail-macro";
+  row.prompt = "佩戴标准码，单只手套的腕口特写，展示腕口和袖缘的相对位置。";
+  assert.deepEqual(apply().items[1].referenceSelection.referenceIndexes, [1]);
+  battery.kind = "appearance";
+  assert.match(apply().marketingPlan.validation.removedItems[0].reason, /当前画面不需要额外款式视觉来源/u);
+  row.image_type = "dimension-fit";
+  row.prompt = dimensionPrompt;
+
+  assert.deepEqual(apply().items[1].referenceSelection.referenceIndexes, [1, 3]);
+  battery.kind = "spec";
+  row.fact_ids.push("fingers");
+  row.reference_needs.push({ reference_index: 3, purpose: "state", fact_ids: ["fingers"], reason: "核对尺码图确实展示的露指状态" });
+  assert.deepEqual(apply().items[1].referenceSelection.referenceIndexes, [1, 3]);
+});
+
+test("automatic size variants omit the chart attachment when its layout is posed as a detail", () => {
+  const { base, payload, images } = fixture();
+  base.referenceImageRoles.find(({ index }) => index === 3).role = "dimensions";
+  base.productInsights.confirmedFacts.push(
+    { id: "sizes", kind: "spec", text: "标准款 22 cm × 11 cm，加大款 24 cm × 12 cm", referenceIndexes: [3] },
+    { id: "chart-view", kind: "appearance", text: "尺码图每档两只，一只掌面、一只背面，背面均有控制器", referenceIndexes: [3] },
+  );
+  const row = payload.items[1];
+  Object.assign(row, {
+    image_type: "variant-comparison",
+    audience_ids: [], selling_point_ids: [], pain_point_ids: [], recommendation_ids: [],
+    fact_ids: ["sizes", "chart-view"],
+    reference_needs: [{ reference_index: 3, purpose: "detail", fact_ids: ["chart-view"], reason: "核对两个尺码的轮廓比例" }],
+    prompt: "标准和加大各一只，共两只，均背面朝上，沿袖口对齐。画布无新增文字。",
+  });
+  Object.assign(row.creative_brief, {
+    visual_form: "variant-layout", text_density: "none", effect_visual: "",
+  });
+  const apply = () => applyCreationMarketingPlan(base, payload, {
+    count: 4, referenceCount: 3, primaryIndex: 1, referenceImages: images, storyboardStart: { slot: 2, sourceIndex: 2 },
+  });
+  const plan = apply();
+  const item = plan.items[1];
+  assert.equal(item.imageType, "variant-comparison");
+  assert.deepEqual(item.referenceSelection.referenceIndexes, [1]);
+  assert.ok(item.marketingAssignment.factIds.includes("sizes"));
+  assert.deepEqual(plan.productInsights.confirmedFacts.find(({ id }) => id === "sizes").referenceIndexes, [3]);
+  row.reference_needs[0].purpose = "view";
+  assert.deepEqual(apply().items[1].referenceSelection.referenceIndexes, [1, 3]);
+});
+
+test("twenty-image suite uses up to four information pages after a contextual text-free effect main", () => {
+  const { base, images } = fixture();
+  const { payload } = marketingPlanFixture(20);
+  for (const row of payload.items) {
+    row.image_type = "generic-hero";
+    row.creative_brief.visual_form = "product-photograph";
+    row.creative_brief.text_density = "minimal";
+  }
+  const main = payload.items[0];
+  main.image_type = "ownership-atmosphere";
+  main.creative_brief.visual_form = "commercial-cg";
+  main.creative_brief.text_density = "none";
+  main.creative_brief.effect_visual = "在完好的手套周围展示有依据的暖色热流示意";
+  main.fact_ids.push("heat");
+  const creative = payload.items[7];
+  creative.image_type = "detail-macro";
+  creative.prompt += '画布标语原文："按键位置，一眼看清"。';
+  creative.fact_ids.push("runtime");
+  base.productInsights.confirmedFacts.find((fact) => fact.id === "runtime").referenceIndexes = [3];
+  creative.reference_needs = [{ reference_index: 3, purpose: "detail", fact_ids: ["runtime"], reason: "参数说明" }];
+  const apply = () => applyCreationMarketingPlan(base, payload, { count: 20, referenceCount: 3, primaryIndex: 1, referenceImages: images });
+  const plan = apply();
+  assert.equal(plan.imageCount, 20);
+  assert.equal(plan.items[0].textPolicy, "none");
+  assert.match(plan.items[0].prompt, /simple setting with materials and lighting/);
+  assert.ok(plan.items[0].prompt.includes(main.creative_brief.effect_visual));
+  assert.doesNotMatch(plan.items[0].prompt, /Render the exact on-image headline/);
+  assert.ok(plan.items.slice(1).every((item) => item.marketingAssignment.suitePage === "creative"));
+  const attachments = (item) => buildCreationItemReferenceImages(item, images, plan.referenceImageRoles).map((image) => image.referenceIndex);
+  assert.deepEqual(attachments(plan.items[7]), [1]);
+  assert.match(plan.items[7].prompt, /"按键位置，一眼看清"/);
+  assert.match(plan.items[7].prompt, /Render the exact on-image headline in zh-CN/);
+
+  for (const row of payload.items.slice(1, 6)) row.creative_brief.visual_form = "information-layout";
+  creative.reference_needs.push({ reference_index: 2, purpose: "detail", fact_ids: ["control"], reason: "辨认实物按键" });
+  const withInformation = apply();
+  assert.deepEqual(withInformation.items.slice(1).map((item) => item.marketingAssignment.suitePage), [...Array(4).fill("information"), ...Array(15).fill("creative")]);
+  assert.match(withInformation.items[1].prompt, /real product.*short factual caption/);
+  assert.deepEqual(attachments(withInformation.items[7]), [1, 2]);
+});
+
+test("short suites offer all free captioned positions after the main without a quota", () => {
+  const { input } = marketingPlanFixture(8);
+  const { base, images } = fixture();
+  const context = buildCreationMarketingContext({ ...input, selectedRoles: ["", "multi-angle"] }, base, images);
+  assert.deepEqual(context.suite_content.information_slots, [3, 4, 5, 6, 7, 8]);
+  assert.equal(context.suite_content.max_information_pages, 4);
+});
+
+test("initial and repair instructions ask for complete functional coverage and exact localized on-image slogans", () => {
+  assert.match(CREATION_MARKETING_PLAN_INSTRUCTION, /functional_proofs 覆盖 quality_requirements\.primaryFunctionFactIds/);
+  for (const instruction of [CREATION_MARKETING_PLAN_INSTRUCTION, CREATION_MARKETING_REPAIR_INSTRUCTION]) {
+    assert.match(instruction, /核心功能.*可见/u);
+    assert.match(instruction, /标语原文.*prompt/);
+    assert.match(instruction, /首图.*背景.*无新增文字|首图.*背景.*不新增文字/);
+  }
+});
+
 test("a macro takes one sufficient visual source and stops after coverage", () => {
   const { base, payload, apply } = fixture("detail-macro");
   Object.assign(payload.items[0], { audience_ids: [], selling_point_ids: [], pain_point_ids: [], recommendation_ids: [], fact_ids: ["control"] });
@@ -68,6 +231,23 @@ test("explicit visual needs keep unique details and reject unknown provenance", 
   payload.items[0].reference_needs.pop();
   payload.items[0].reference_needs[0].fact_ids = ["heat"];
   assert.throws(() => applyCreationMarketingPlan(fixture().base, payload, { count: 4, referenceCount: 3, primaryIndex: 1, allowPartial: false }), /视觉|来源|reference_needs/u);
+});
+
+test("a visual need completes an omitted item fact only when its source matches the analysis", () => {
+  const { payload, apply } = fixture("detail-macro");
+  const row = payload.items[0];
+  Object.assign(row, { fact_ids: ["appearance"], audience_ids: [], selling_point_ids: [], pain_point_ids: [], recommendation_ids: [] });
+  row.reference_needs = [{ reference_index: 2, purpose: "detail", fact_ids: ["control"], reason: "核对主主体未显示的圆钮细节" }];
+
+  const resolved = apply();
+  assert.equal(resolved.imageCount, 4);
+  assert.deepEqual(resolved.items[0].marketingAssignment.factIds, ["appearance", "control"]);
+  assert.deepEqual(resolved.items[0].referenceSelection.referenceIndexes, [1, 2]);
+
+  row.reference_needs[0].reference_index = 3;
+  const invalid = apply();
+  assert.equal(invalid.imageCount, 3);
+  assert.match(invalid.marketingPlan.validation.removedItems[0].reason, /视觉参考的用途或事实来源无效/u);
 });
 
 test("necessary views are not subject to a fixed eight-image cap", () => {
@@ -161,37 +341,85 @@ test("different selling points cannot hide the same grip and framing", () => {
   assert.equal(auditCreationMarketingQuality(plan).issues.some((issue) => issue.code === "duplicate-task"), false);
 });
 
-test("unresolved confirmed duplicates remain visible but cannot generate or repair", () => {
+test("current warnings preserve delivery and previous frozen exclusions stay excluded", () => {
   const { plan } = repeatedGripPlan();
   const final = finalizeCreationMarketingQuality(plan, auditCreationMarketingQuality(plan));
-  const pending = final.items.find((item) => item.evidenceRequirement?.code === "duplicate-task");
-  assert.ok(pending);
-  assert.equal(pending.enabled, false);
-  assert.equal(final.items.length, 4);
-  assert.equal(final.imageCount, 3);
-  assert.equal(final.pendingAdjustmentCount, 1);
-  assert.deepEqual(selectCreationRepairItems({ items: [pending] }), []);
-  assert.deepEqual(selectCreationRepairItems({ items: [pending] }, { itemId: pending.itemId }), []);
-  const guarded = applyCreationPlanEvidenceRequirements(final);
-  assert.equal(guarded.items.find((item) => item.itemId === pending.itemId).evidenceBlocked, true);
-  const frozen = buildCreationSubmittedPlan({ effectivePlan: JSON.stringify(guarded) });
-  assert.equal(frozen.imageCount, 3);
-  assert.equal(frozen.items.find((item) => item.itemId === pending.itemId).evidenceBlocked, true);
-  delete frozen.items.find((item) => item.itemId === pending.itemId).evidenceBlocked;
-  delete frozen.items.find((item) => item.itemId === pending.itemId).evidenceRequirement;
-  assert.equal(applyCreationPlanEvidenceRequirements(frozen).items.find((item) => item.itemId === pending.itemId).evidenceBlocked, true);
+  const repeated = final.marketingPlan.quality.issues.find((issue) => issue.code === "duplicate-task");
+  assert.equal(repeated.severity, "warning");
+  const frozen = buildCreationSubmittedPlan({ effectivePlan: JSON.stringify(final) });
+  assert.equal(frozen.imageCount, 4);
+  assert.equal(frozen.items.find((item) => item.itemId === repeated.itemId).enabled, true);
+  frozen.marketingPlan.quality.blockedItemIds = [repeated.itemId];
+  const historical = applyCreationPlanEvidenceRequirements(frozen);
+  const blocked = historical.items.find((item) => item.itemId === repeated.itemId);
+  assert.equal(blocked.evidenceBlocked, true);
+  assert.deepEqual(selectCreationRepairItems({ items: [blocked] }, { itemId: blocked.itemId }), []);
 });
 
 test("selected labels keep original upload identities and explain each visual purpose", () => {
   const { payload, images, apply } = fixture("scene-application");
   payload.items[0].reference_needs = [{ reference_index: 3, purpose: "state", fact_ids: ["fingers"], reason: "本图必要的露指状态" }];
   const plan = apply();
-  const selected = buildCreationItemReferenceImages(plan.items[0], images, plan.referenceImageRoles);
-  const labels = buildCreationGenerationReferenceImageLabels(selected, plan.referenceImageRoles, plan.items[0]);
+  const item = plan.items[0];
+  item.contentAssignment.referenceSources.find((source) => source.index === 3).note = "裸露的食指指尖直接接触手机屏幕";
+  const selected = buildCreationItemReferenceImages(item, images, plan.referenceImageRoles);
+  const labels = buildCreationGenerationReferenceImageLabels(selected, plan.referenceImageRoles, item);
   assert.equal(labels.length, 2);
+  assert.match(labels[0], /Product identity/u);
   assert.match(labels[1], /^Reference 3:/u);
   assert.match(labels[1], /Visual purpose: 本图必要的露指状态/u);
+  assert.match(labels[1], /Match the shape, attachment and folded or stowed position/u);
+  assert.match(labels[1], /retain the observed resting state/u);
+  assert.match(labels[1], /Use the shot prompt for the gesture, props and counts of hands and products/u);
+  assert.doesNotMatch(labels[1], /手机屏幕/u);
   assert.doesNotMatch(labels.join(" "), /Reference 2:/u);
+});
+
+test("batch finds a repeated supporting picture beyond the default key slots", () => {
+  const prior = applyCreationMarketingPlan(buildCreationPlan(marketingPlanFixture(8).input), marketingPlanFixture(8).payload, { count: 8, referenceCount: 1, primaryIndex: 1 });
+  const current = structuredClone(prior);
+  current.marketingPlan.suiteStrategy.coreBuyingReason = "购买前核对手套外侧缝线的做工";
+  for (const [index, item] of current.items.entries()) {
+    item.prompt = "新的独立取景 " + String.fromCharCode(65 + index);
+    item.marketingAssignment.creativeBrief = { scene: "新场景", action: "新动作 " + String.fromCharCode(65 + index), framing: "现场全景" };
+  }
+  for (const [plan, action, scene, framing, prompt] of [
+    [prior, "La main serre le guidon", "Rue urbaine", "Plan rapproché", "Une main gantée serre le guidon du vélo. Le contrôleur au poignet reste visible."],
+    [current, "戴手套握住车把", "自行车停车点", "手部近景", "近景拍摄黑色手套握住自行车车把，清楚呈现手背控温器。"],
+  ]) {
+    const item = plan.items[7];
+    item.marketingAssignment.creativeBrief = { visual_form: "use-scene", action, scene, framing };
+    item.referenceSelection.referenceIndexes = [1, 3];
+    item.prompt = prompt;
+  }
+  const review = createCreationMarketingBatchReview();
+  review.accept(prior, "prior");
+  assert.ok(review.recent("current")[0].other_use_actions.includes("La main serre le guidon"));
+  assert.deepEqual(review.audit(current, "current").map(({ itemId }) => itemId), ["ai-8"]);
+  assert.deepEqual(review.audit(current, "current", new Set(["ai-8"])), []);
+  current.items[7].marketingAssignment.creativeBrief.framing = "人物与整段路面全景";
+  assert.deepEqual(review.audit(current, "current"), []);
+});
+
+test("new creative scenes use old marketing images only for necessary visual evidence", () => {
+  const { base, payload, apply } = fixture("scene-application");
+  base.referenceImageRoles[2].role = "scene";
+  const runtime = base.productInsights.confirmedFacts.find((fact) => fact.id === "runtime");
+  runtime.referenceIndexes = [3];
+  const row = payload.items[0];
+  row.fact_ids.push("runtime");
+  row.reference_needs = [{ reference_index: 3, purpose: "detail", fact_ids: ["runtime"], reason: "续航参数来源" }];
+  const plan = apply();
+  assert.deepEqual(plan.items[0].referenceSelection.referenceIndexes, [1]);
+  assert.ok(plan.items[0].marketingAssignment.factIds.includes("runtime"));
+  assert.deepEqual(plan.productInsights.confirmedFacts.find((fact) => fact.id === "runtime").referenceIndexes, [3]);
+
+  row.reference_needs = [{ reference_index: 3, purpose: "state", fact_ids: ["fingers"], reason: "实物盖片开启时的露指状态" }];
+  assert.deepEqual(apply().items[0].referenceSelection.referenceIndexes, [1, 3]);
+  base.productInsights.confirmedFacts.find((fact) => fact.id === "fingers").referenceIndexes.push(1, 2);
+  const stateItem = apply().items[0];
+  assert.deepEqual(stateItem.referenceSelection.referenceIndexes, [1, 3]);
+  assert.equal(stateItem.referenceSelection.needs.find((need) => need.purpose === "state")?.referenceIndex, 3);
 });
 
 test("changing the phone application does not create a distinct use photograph", () => {
@@ -230,7 +458,7 @@ test("prompts cannot cite an image that was removed from their visual assignment
   assert.throws(() => applyCreationMarketingPlan(base, payload, { count: 4, referenceCount: 3, primaryIndex: 1, allowPartial: false }), /未选择的视觉参考/u);
 });
 
-test("bounded AI repair leaves confirmed repeated tasks pending and freezes the result", async () => {
+test("similarity warnings retain every visual reference assignment through freezing", async () => {
   const { payload, images } = fixture();
   const { input } = marketingPlanFixture(4);
   input.referenceImageRoles = images.map((image, index) => ({ index: index + 1, filename: image.filename, role: index ? "material" : "reference-product" }));
@@ -242,24 +470,25 @@ test("bounded AI repair leaves confirmed repeated tasks pending and freezes the 
   const plan = await requestCreationMarketingPlan({ input, referenceImages: images, config: { baseUrl: "https://example.test/v1", apiKey: "test", responsesModel: "test" },
     fetchImpl: async () => { calls += 1; return Response.json({ output_text: JSON.stringify(calls === 1 ? payload : { suite_strategy: payload.suite_strategy, items: [payload.items[2]] }) }); },
   });
-  assert.equal(calls, 3);
-  assert.equal(plan.imageCount, 3);
-  assert.equal(plan.marketingPlan.validation.pendingCount, 1);
+  assert.equal(calls, 1);
+  assert.equal(plan.imageCount, 4);
+  assert.equal(plan.marketingPlan.validation.pendingCount, 0);
   const frozen = buildCreationSubmittedPlan({ effectivePlan: JSON.stringify(plan) });
   const rows = frozen.items.map((item) => ({ item_id: item.itemId, image_type: item.imageType, title: item.title, marketing_goal: item.marketingAssignment.goal,
     prompt: item.prompt, creative_brief: item.marketingAssignment.creativeBrief, fact_ids: item.marketingAssignment.factIds, reference_indexes: item.marketingAssignment.referenceIndexes,
     audience_ids: item.marketingAssignment.audienceIds, selling_point_ids: item.marketingAssignment.sellingPointIds, pain_point_ids: item.marketingAssignment.painPointIds, recommendation_ids: item.marketingAssignment.recommendationIds,
   }));
   const checked = applyCreationPlanEvidenceRequirements(applyCreationMarketingPlan(frozen, { items: rows }, { count: 4, referenceCount: 3, primaryIndex: 1, referenceImages: images, allowPartial: false }));
-  assert.equal(checked.imageCount, 3);
-  assert.equal(checked.items.filter((item) => item.evidenceBlocked).length, 1);
+  assert.equal(checked.imageCount, 4);
+  assert.equal(checked.items.filter((item) => item.evidenceBlocked).length, 0);
   assert.deepEqual(checked.items.map((item) => item.prompt), plan.items.map((item) => item.prompt));
 });
 
-test("CG and functional rendering explicitly combine white backgrounds, recomposition and effects", () => {
+test("CG and functional rendering combine a product-specific background, recomposition and effects", () => {
   for (const input of [gloveAnalysisInput({ selectedRoles: ["atmosphere", "effect-comparison"] }), { productName: "手套", selectedRoles: ["atmosphere", "effect-comparison"] }]) {
     for (const item of buildCreationPlan(input).items) {
-      assert.match(item.prompt, /pure white|RGB 255/iu);
+      assert.match(item.prompt, /CONTEXTUAL RENDER:.*specific product/iu);
+      assert.doesNotMatch(item.prompt, /pure white|RGB 255/iu);
       assert.match(item.prompt, /recompose|recomposition/iu);
       assert.match(item.prompt, /pose|gesture/iu);
       assert.match(item.prompt, /light|volumetric|flow/iu);
@@ -268,13 +497,15 @@ test("CG and functional rendering explicitly combine white backgrounds, recompos
   }
 });
 
-test("AI functional renders get the same white reconstruction boundary while strict catalog stays effect-free", () => {
+test("AI functional renders and product openings use contextual backgrounds", () => {
   const { payload, apply } = fixture();
   payload.items[1].creative_brief.visual_form = "functional-render";
   const plan = apply();
-  assert.match(plan.items[1].prompt, /pure white|RGB 255/iu);
+  assert.match(plan.items[1].prompt, /CONTEXTUAL RENDER:.*specific product/iu);
+  assert.doesNotMatch(plan.items[1].prompt, /pure white|RGB 255/iu);
   assert.match(plan.items[1].prompt, /recompose|recomposition/iu);
   assert.ok(plan.items[1].prompt.includes(payload.items[1].creative_brief.effect_visual));
-  assert.match(plan.items[0].prompt, /STRICT WHITE PRODUCT/iu);
-  assert.match(plan.items[0].prompt, /No.*(?:heat|glow|effect)/iu);
+  assert.equal(plan.items[0].imageType, "generic-hero");
+  assert.doesNotMatch(plan.items[0].prompt, /STRICT WHITE PRODUCT|RGB 255/iu);
+  assert.match(plan.items[0].prompt, /Do not add text, badges or labels/iu);
 });

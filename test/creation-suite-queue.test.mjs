@@ -1365,7 +1365,7 @@ test("creation suite queue stays serial when global concurrency is one", async (
 
   assert.deepEqual(streamBodies, ["first-body", "second-body"]);
   assert.deepEqual(creationState.queue.map((entry) => entry.id), ["creation-queue-1", "creation-queue-2"]);
-  assert.equal(loadCount, 2);
+  assert.equal(loadCount, 0);
   assert.equal(renderCount >= 4, true);
   assert.equal(creationState.activeQueueId, "");
   assert.equal(creationState.generationScope, "");
@@ -1615,6 +1615,38 @@ test("an account-level upstream error fails the suites still queued", async () =
   // queued job left to start.
   assert.deepEqual(startedStreams, ["queue-running"]);
   assert.equal(getPendingCreationQueueCount(creationState), 0);
+  assert.equal(creationState.generating, false);
+});
+
+test("generation stream updates do not trigger a full queue render per event", async () => {
+  const { runningJob, creationState } = createQuotaQueueFixture();
+  creationState.queue = [runningJob];
+  let renderCount = 0;
+  let rendersDuringStream;
+
+  await runCreationQueuedJob(runningJob, {
+    creationState,
+    compactErrorMessage: (message) => message,
+    fetchImpl: async () => ({ ok: true, body: {} }),
+    normalizeSet,
+    nowIso: () => "2026-12-10T06:00:00.000Z",
+    render: () => { renderCount += 1; },
+    runCreationStream: async (_response, { queueJob, onEventHandled }) => {
+      const startedWith = renderCount;
+      for (let index = 0; index < 300; index += 1) {
+        onEventHandled("item_status", { itemId: "hero", message: "正在生成图片" });
+        onEventHandled("item_final_image_chunk", { itemId: "hero", index });
+      }
+      rendersDuringStream = renderCount - startedWith;
+      queueJob.set.items[0].status = "completed";
+      onEventHandled("complete", { set: queueJob.set });
+    },
+    setFeedback: () => {},
+    showError: () => {},
+  });
+
+  assert.equal(rendersDuringStream, 0);
+  assert.equal(runningJob.status, "completed");
   assert.equal(creationState.generating, false);
 });
 

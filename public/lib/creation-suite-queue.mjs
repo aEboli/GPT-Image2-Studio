@@ -765,7 +765,6 @@ export async function runCreationQueuedJob(job, context = {}) {
     creationState,
     compactErrorMessage,
     fetchImpl = fetch,
-    loadCreationSets,
     normalizeSet,
     nowIso,
     onFinished,
@@ -809,10 +808,9 @@ export async function runCreationQueuedJob(job, context = {}) {
           terminalMessage = cleanQueueString(payload.message);
         }
         const fatalUpstreamError = getCreationStreamFatalUpstreamError(payload);
-        if (fatalUpstreamError) {
-          failPendingCreationQueueJobs(creationState, fatalUpstreamError, { normalizeSet, nowIso });
+        if (fatalUpstreamError && failPendingCreationQueueJobs(creationState, fatalUpstreamError, { normalizeSet, nowIso }) > 0) {
+          render();
         }
-        scheduleCreationGenerationQueue(context);
       },
     });
     if (terminalEvent === "error") {
@@ -821,10 +819,8 @@ export async function runCreationQueuedJob(job, context = {}) {
     if (terminalEvent !== "complete") {
       throw new Error("套图生成连接中断，仍有未完成项");
     }
-    await loadCreationSets();
     if (typeof runAutoRepairIfNeeded === "function") {
       await runAutoRepairIfNeeded(job);
-      await loadCreationSets();
     }
     if (!isCreationQueueSetCompleted(job.set)) {
       // Report the upstream reason rather than the generic notice: an account-level

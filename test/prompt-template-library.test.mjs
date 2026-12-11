@@ -213,7 +213,8 @@ test("prompt template library browser contract covers the refreshed browse and a
   assert.match(app, /promptTemplateLibrary:\s*\{[\s\S]*categoryId:\s*"discovery"/);
   assert.match(app, /resetPromptTemplateLibraryFilters/);
   assert.match(app, /applyPromptTemplateLibrary\(template\)/);
-  assert.match(app, /refs\.promptInput\.value = prompt;[\s\S]*updatePromptCounter\(\);/);
+  assert.match(app, /function applyPromptTemplateLibrary\(template\) \{[\s\S]*?setPromptDraftText\(prompt\);/);
+  assert.match(app, /function setPromptDraftText\(text\) \{\s*refs\.promptInput\.value = text;\s*updatePromptCounter\(\);\s*savePromptDraft\(\);/);
   assert.doesNotMatch(app, /prompt-template-library-model-badge|modelShortLabel|data-prompt-template-model/);
   assert.doesNotMatch(app, /prompt-template-library-reference-badge|prompt-template-library-media-badges|prompt-template-library-card-actions/);
   assert.doesNotMatch(app, /copyPromptTemplateLibraryToPersonal|复制到我的模板/);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { TRUNCATED_SSE_STREAM_MESSAGE, consumeSse } from "../lib/generation-client.mjs";
+import { TRUNCATED_SSE_STREAM_MESSAGE, consumeSse, requestGenerationStream } from "../lib/generation-client.mjs";
 
 function streamOfText(text, chunkSize = 65536) {
   const bytes = new TextEncoder().encode(text);
@@ -78,4 +78,28 @@ test("generation SSE reassembles a large event split across many reads", async (
     { eventName: "item_final_image_chunk", length: 300_000 },
     { eventName: "complete", length: undefined },
   ]);
+});
+
+test("request retries send the same form fields and files as the first attempt", async () => {
+  const requests = [];
+  let draft = "submitted";
+  const job = { id: "job-1" };
+  await requestGenerationStream({
+    job,
+    clientSessionId: "session-1",
+    buildGenerationFormData: () => {
+      const form = new FormData();
+      form.set("jobId", job.id);
+      form.set("prompt", draft);
+      form.set("referenceImages", new File([draft], "reference.png", { type: "image/png" }));
+      return form;
+    },
+    fetchImpl: async (_url, { body }) => {
+      requests.push([body.get("jobId"), body.get("prompt"), await body.get("referenceImages").text()]);
+      if (requests.length === 1) throw new TypeError("Failed to fetch");
+      return new Response("event: queued\ndata: {}\n\n");
+    },
+    waitMs: async () => { draft = "next draft"; },
+  });
+  assert.deepEqual(requests, [["job-1", "submitted", "submitted"], ["job-1", "submitted", "submitted"]]);
 });

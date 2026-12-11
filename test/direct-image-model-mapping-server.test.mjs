@@ -36,9 +36,12 @@ test("server sends direct aliases and preserves selected/requested models in tas
     if (request.method !== "POST") { response.writeHead(404); response.end(); return; }
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
-    const raw = Buffer.concat(chunks).toString("utf8");
-    const body = request.headers["content-type"]?.startsWith("multipart/") ? raw : JSON.parse(raw);
-    calls.push({ path: request.url, body });
+    const bytes = Buffer.concat(chunks);
+    const raw = bytes.toString("utf8");
+    const contentType = request.headers["content-type"];
+    const multipart = contentType?.startsWith("multipart/");
+    const form = multipart ? await new Response(bytes, { headers: { "Content-Type": contentType } }).formData() : null;
+    calls.push({ path: request.url, body: multipart ? raw : JSON.parse(raw), form });
     const payload = request.url === "/v1/responses" ? { status: "completed", output: [{ type: "image_generation_call", result: png }] }
       : request.url === "/v1/chat/completions" ? { choices: [{ message: { content: `data:image/png;base64,${png}` } }] }
         : { data: [{ b64_json: png }] };
@@ -73,7 +76,11 @@ test("server sends direct aliases and preserves selected/requested models in tas
   async function generate(endpoint, extra = {}, file = false, apiEndpoint = "/api/generate") {
     const form = new FormData();
     for (const [key, value] of Object.entries({ prompt: "模型映射验证", imageRoute: "b", directImageBaseUrl: upstreamUrl + "/v1", directImageApiKey: "fixture-only-key", directImageModel: model, directTextModel: "text-only", directImageEndpointPath: endpoint, directImageModelMappings: JSON.stringify(mappings), format: "png", size: "1024x1024", ratio: "1:1", quality: "max", clientSessionId: "mapping-test", ...extra })) form.set(key, value);
-    if (file) form.append("referenceImages", new File([Buffer.from(png, "base64")], "source.png", { type: "image/png" }));
+    if (Array.isArray(file)) {
+      for (const attachment of file) form.append("referenceImages", attachment);
+    } else if (file) {
+      form.append("referenceImages", new File([Buffer.from(png, "base64")], "source.png", { type: "image/png" }));
+    }
     const events = parseEvents(await (await fetch(studioUrl + apiEndpoint, { method: "POST", body: form })).text());
     assert.equal(events.find(({ name }) => name === "error"), undefined, JSON.stringify(events));
     assert.equal(events.find(({ name }) => name === "item_error"), undefined, JSON.stringify(events));
@@ -95,6 +102,30 @@ test("server sends direct aliases and preserves selected/requested models in tas
   assert.equal(calls.at(-1).path, "/v1/images/edits");
   assert.match(calls.at(-1).body, /name="model"\r\n\r\nIMAGE-2\.6/);
   assert.equal(edited.requestImageModel, "IMAGE-2.6");
+
+  const callsBeforeIsolationCheck = calls.length;
+  const attachment = (name, marker) => new File([Buffer.from(png, "base64"), marker], name, { type: "image/png" });
+  const gloves = [attachment("design.png", "heat rendering"), attachment("same-name.png", "glove pixels")];
+  const bottle = [attachment("same-name.png", "bottle pixels")];
+  const promptTask = "只更换加热手套主体";
+  const editTask = "只更换水杯颜色";
+  const items = await Promise.all([
+    generate("images/generations", { jobId: "isolated-prompt", prompt: promptTask }, gloves),
+    generate("images/generations", { jobId: "isolated-edit", mode: "image-edit", prompt: editTask }, bottle),
+  ]);
+  const isolatedCalls = calls.slice(callsBeforeIsolationCheck);
+  assert.equal(isolatedCalls.length, 2);
+  for (const [index, [ownPrompt, otherPrompt, ownFiles]] of [[promptTask, editTask, gloves], [editTask, promptTask, bottle]].entries()) {
+    const call = isolatedCalls.find(({ form }) => form?.get("prompt")?.includes(ownPrompt));
+    assert.equal(call?.path, "/v1/images/edits");
+    assert.equal(call.form.get("prompt").includes(otherPrompt), false);
+    const images = [...call.form.getAll("image[]"), ...call.form.getAll("image")];
+    assert.deepEqual(images.map((file) => file.name), ownFiles.map((file) => file.name));
+    const fileBytes = (files) => Promise.all(files.map(async (file) => Buffer.from(await file.arrayBuffer())));
+    assert.deepEqual(await fileBytes(images), await fileBytes(ownFiles));
+    assert.ok(items[index].prompt.includes(ownPrompt));
+  }
+
   const reverse = await generate("images/generations", { directImageModel: "IMAGE-2.6", directImageModelMappings: JSON.stringify([{ source: "IMAGE-2.6", target: model }]), imageOptions: JSON.stringify({ complexity: "low" }) });
   assert.equal(calls.at(-1).body.model, model);
   assert.equal(calls.at(-1).body.complexity, "low");

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -960,8 +960,9 @@ test("creation set store writes and lists manifests newest first", async () => {
   assert.match(raw, /"setId": "creation-set-new"/);
 });
 
-test("creation set store deletes distinct manifests with dedicated images and sidecars", async () => {
+test("creation set store deletes distinct manifests with dedicated images and sidecars", async (t) => {
   const rootDir = await mkdtemp(join(tmpdir(), "creation-store-delete-"));
+  t.after(() => rm(rootDir, { recursive: true, force: true }));
   const outputDir = join(rootDir, "output");
   const store = createCreationSetStore({ outputDir, publicBasePath: "/output" });
   const deletedDir = "2026-07/07-22/2026-07-22-creation/delete-set";
@@ -972,6 +973,8 @@ test("creation set store deletes distinct manifests with dedicated images and si
 
   await writeOutputFile(outputDir, deletedImage);
   await writeOutputFile(outputDir, keptImage);
+  await writeOutputFile(outputDir, `json/${keptDir}/01-hero.json`, "{}\n");
+  await writeOutputFile(outputDir, "2026-07/07-22/keep-other-mode.txt", "other mode");
   await mkdir(deletedMetadataDir, { recursive: true });
   await writeFile(join(deletedMetadataDir, "01-hero.json"), "{}\n");
   await store.saveManifest({ setId: "set-delete", relativeDir: deletedDir, items: [] });
@@ -987,7 +990,29 @@ test("creation set store deletes distinct manifests with dedicated images and si
   assert.equal(await creationStorePathExists(store.manifestPath("set-keep")), true);
   assert.equal(await creationStorePathExists(join(outputDir, ...keptDir.split("/"))), true);
 
-  await rm(rootDir, { recursive: true, force: true });
+  assert.deepEqual((await store.deleteManifests(["set-keep"])).deletedSetIds, ["set-keep"]);
+  assert.equal(await creationStorePathExists(join(outputDir, "2026-07", "07-22", "2026-07-22-creation")), false);
+  assert.equal(await creationStorePathExists(join(outputDir, "json", "2026-07", "07-22", "2026-07-22-creation")), false);
+  assert.equal(await creationStorePathExists(join(outputDir, "json", "2026-07", "07-22")), true);
+  assert.equal(await readFile(join(outputDir, "2026-07", "07-22", "keep-other-mode.txt"), "utf8"), "other mode");
+});
+
+test("creation set deletion preserves a linked date directory and its target", async (t) => {
+  const rootDir = await mkdtemp(join(tmpdir(), "creation-store-delete-linked-"));
+  t.after(() => rm(rootDir, { recursive: true, force: true }));
+  const outputDir = join(rootDir, "output");
+  const dayDir = join(outputDir, "2026-07", "07-22");
+  const groupDir = join(dayDir, "2026-07-22-creation");
+  const outsideDir = join(rootDir, "outside");
+  await mkdir(dayDir, { recursive: true });
+  await mkdir(outsideDir);
+  await symlink(outsideDir, groupDir, process.platform === "win32" ? "junction" : "dir");
+  const store = createCreationSetStore({ outputDir });
+  await store.saveManifest({ setId: "set-missing-directory", relativeDir: "2026-07/07-22/2026-07-22-creation/missing", items: [] });
+
+  assert.deepEqual((await store.deleteManifests(["set-missing-directory"])).deletedSetIds, ["set-missing-directory"]);
+  assert.equal(await creationStorePathExists(groupDir), true);
+  assert.equal(await creationStorePathExists(outsideDir), true);
 });
 
 test("creation set store requires exact IDs and never recursively deletes an unsafe relative directory", async () => {

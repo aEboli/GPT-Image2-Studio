@@ -1,4 +1,5 @@
 const TARGET_SHOPPER_RESONANCE_TITLE = "目标人群共鸣图";
+const EVIDENCE_BRIEF_CONTRACT_VERSION = 39;
 
 const LEGACY_TARGET_SHOPPER_ITEM_IDS = new Set([
   "universal:benefit-proof",
@@ -33,6 +34,7 @@ function isSecondCreationSlot(item = {}) {
 }
 
 export function isCreationTargetShopperResonanceItem(item = {}) {
+  if (item.marketingAssignment?.contractVersion >= EVIDENCE_BRIEF_CONTRACT_VERSION) return false;
   const itemId = cleanString(item.itemId).toLowerCase();
   const role = cleanString(item.role);
   const imageType = cleanString(item.imageType);
@@ -56,6 +58,68 @@ export function getCreationItemDisplayTitle(item = {}, fallbackTitle = "") {
     return TARGET_SHOPPER_RESONANCE_TITLE;
   }
   return title;
+}
+
+export function getCreationItemCardTitle(item = {}, fallbackTitle = "") {
+  const title = getCreationItemDisplayTitle(item, fallbackTitle);
+  const assignment = item.marketingAssignment;
+  const brief = assignment?.creativeBrief;
+  if (assignment?.contractVersion >= EVIDENCE_BRIEF_CONTRACT_VERSION) {
+    const panelCount = Array.isArray(brief?.panels) ? brief.panels.length : 0;
+    if (panelCount < 2) return title;
+    const label = panelCount === 3 ? "三分图" : `${panelCount} 格图`;
+    if (title.startsWith(label)) return title;
+    return title ? `${label} · ${title}` : label;
+  }
+  if (brief?.visual_form !== "functional-render") return title;
+  const label = brief.functional_role === "fusion" ? "信息融合图" : brief.functional_role === "independent" ? "功能渲染图" : "";
+  if (!label || title.startsWith(label)) return title;
+  return title ? `${label} · ${title}` : label;
+}
+
+function formatCanvasCopy(entry) {
+  if (typeof entry?.text !== "string" || !entry.text.trim()) return "";
+  return [entry.position, `「${entry.text}」`].filter((value) => typeof value === "string" && value.trim()).join(" · ");
+}
+
+export function getCreationItemMarketingBriefRows(item = {}) {
+  const assignment = item.marketingAssignment;
+  const brief = assignment?.creativeBrief;
+  if (!(assignment?.contractVersion >= EVIDENCE_BRIEF_CONTRACT_VERSION) || !brief) return [];
+
+  const rows = [
+    ["购买问题", brief.buyer_question],
+    ["版式", brief.layout],
+    ["新增信息", brief.new_information],
+  ].filter(([, value]) => typeof value === "string" && value.trim());
+
+  let hasPanelCopy = false;
+  if (Array.isArray(brief.panels)) {
+    brief.panels.forEach((panel, index) => {
+      if (!panel) return;
+      const references = Array.isArray(panel.reference_indexes)
+        ? panel.reference_indexes.filter((reference) => Number.isInteger(reference) && reference > 0)
+        : [];
+      const copy = Array.isArray(panel.copy) ? panel.copy.map(formatCanvasCopy).filter(Boolean) : [];
+      if (copy.length) hasPanelCopy = true;
+      const description = [
+        panel.position,
+        panel.visual,
+        references.length ? `参考${references.map((reference) => `图 ${reference}`).join("、")}` : "",
+        ...copy,
+      ].filter((value) => typeof value === "string" && value.trim());
+      if (description.length) rows.push([`分格 ${index + 1}`, description.join(" · ")]);
+    });
+  }
+
+  if (Array.isArray(brief.canvas_copy)) {
+    if (brief.canvas_copy.length === 0 && !hasPanelCopy) rows.push(["画布文案", "无新增画布文案"]);
+    for (const entry of brief.canvas_copy) {
+      const copy = formatCanvasCopy(entry);
+      if (copy) rows.push(["画布文案", copy]);
+    }
+  }
+  return rows;
 }
 
 export { TARGET_SHOPPER_RESONANCE_TITLE };

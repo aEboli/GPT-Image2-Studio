@@ -13,6 +13,60 @@ import { marketingPlanFixture } from "./fixtures/creation-marketing-plan.mjs";
 const referenceImages = [{ filename: "gloves.png", mimeType: "image/png", base64: "Z2xvdmVz", buffer: Buffer.from("gloves") }];
 const config = { baseUrl: "http://localhost:9/v1", endpointPath: "/responses", imageRoute: "a", apiKey: "secret-local-test-only", responsesModel: "test-vision-model" };
 
+test("new functional renders keep staging out of captions and bind capacity to its qualifier", () => {
+  const { input, payload } = marketingPlanFixture(4);
+  input.targetLanguage = "fr-FR";
+  const row = payload.items[1];
+  const effect = "Lumière chaude translucide sur le tissu, texture et contour visibles.";
+  Object.assign(row.creative_brief, { functional_role: "fusion", focus_fact_id: "heat", typography: "Titre large, données en deux lignes sur le bord droit.", effect_visual: effect });
+  row.prompt = `${effect} Titre « Chaleur visible ». Légende « Zone illustrée sur un gant ; le second gant reste hors cadre. ». Texte « 3000 mAh » ; « Capacité par gant ou par paire non précisée ».`;
+  const opts = { count: 4, referenceCount: 1, primaryIndex: 1, functionalRenders: true };
+  const result = applyCreationMarketingPlan(buildCreationPlan(input), payload, opts);
+  const rendered = result.items[1];
+  assert.match(rendered.marketingAssignment.authoredPrompt, /« Zone illustrée sur un gant »/u);
+  assert.doesNotMatch(rendered.marketingAssignment.authoredPrompt, /«[^»]*hors cadre/u);
+  assert.match(rendered.prompt, /le second gant reste hors cadre/u);
+  assert.match(rendered.prompt, /CAPACITY COPY:[^\n]*3000 mAh[^\n]*Capacité par gant ou par paire non précisée/u);
+  assert.match(rendered.prompt, /FRAME TYPOGRAPHY:[^\n]*only the exact quoted on-image copy[^\n]*Leave out all other wording/u);
+  assert.match(rendered.prompt, /MARKETING COPY LAYOUT:[^\n]*key number[^\n]*qualifier[^\n]*dense single column/u);
+});
+
+test("only the new fusion render freezes the full upload set even above the scoped byte budget", () => {
+  const { input, payload } = marketingPlanFixture(4);
+  const images = ["information.png", "effect.png", "size-guide.png", "subject.png"].map((filename, index) => ({
+    filename, referenceIndex: index + 1, byteLength: 2 * 1024 * 1024,
+  }));
+  const base = buildCreationPlan(input);
+  base.referenceImageRoles = images.map(({ filename, referenceIndex }) => ({ index: referenceIndex, filename, role: ["feature", "feature", "dimensions", "reference-product"][referenceIndex - 1] }));
+  for (const [index, role] of [[1, "fusion"], [2, "independent"], [3, "independent"]]) {
+    const row = payload.items[index];
+    row.image_type = "selling-point-stack";
+    row.reference_indexes = [4];
+    row.reference_needs = [];
+    Object.assign(row.creative_brief, { visual_form: "functional-render", text_density: "minimal", functional_role: role, focus_fact_id: "heat", typography: `Layout direction ${index}`, scene: `Winter equipment bench ${index}` });
+  }
+  const plan = applyCreationMarketingPlan(base, payload, { count: 4, referenceCount: 4, primaryIndex: 4, functionalRenders: true, referenceImages: images });
+  const [, fusion, ...independent] = plan.items;
+  assert.deepEqual(fusion.marketingAssignment.referenceIndexes, [4, 1, 2, 3]);
+  assert.equal(fusion.referenceSelection.allReferences, true);
+  assert.deepEqual(buildCreationItemReferenceImages(fusion, images), [images[3], ...images.slice(0, 3)]);
+  assert.throws(() => buildCreationItemReferenceImages(fusion, images.filter((image) => image.referenceIndex !== 3)), /全部原图/u);
+  assert.match(fusion.prompt, /INFORMATION FUSION:[^\n]+Read every attached subject and information image/u);
+  for (const item of independent) {
+    assert.deepEqual(item.marketingAssignment.referenceIndexes, [4]);
+    assert.match(item.prompt, /FOCUSED FUNCTION:/u);
+    assert.doesNotMatch(item.prompt, /INFORMATION FUSION:/u);
+  }
+  for (const [index, item] of plan.items.slice(1).entries()) {
+    assert.ok(item.prompt.includes(`Planned setting: Winter equipment bench ${index + 1}`));
+    assert.match(item.prompt, /FUNCTIONAL RENDER SET:[^\n]+credible physical support[^\n]+relevant surface or environmental cue/u);
+    assert.doesNotMatch(item.prompt, /If this frame has no background direction, use seamless pure white/u);
+    assert.ok(item.prompt.includes(`FRAME TYPOGRAPHY: Layout direction ${index + 1}`));
+    assert.match(item.prompt, /MARKETING COPY LAYOUT:/u);
+  }
+  assert.doesNotMatch(plan.items[0].prompt, /FUNCTIONAL RENDER SET:|MARKETING COPY LAYOUT:/u);
+});
+
 test("marketing schema supports a complete batch and text-only product input", () => {
   const body = createPromptAgentRequestBody({ images: [], mode: CREATION_MARKETING_PLAN_MODE, responsesModel: "test-model" });
   assert.equal(body.text.format.name, "creation_marketing_plan_json");
@@ -22,7 +76,7 @@ test("marketing schema supports a complete batch and text-only product input", (
   assert.match(body.input[0].content[0].text, /电商视觉营销专家/);
   assert.match(body.input[0].content[0].text, /一次回答.*完整的 task_count/);
   assert.match(body.input[0].content[0].text, /image_type 必须逐字使用 allowed_image_types 中的 image_type 值/);
-  assert.match(body.input[0].content[0].text, /每条 marketing_goal 必须非空且互不相同/);
+  assert.match(body.input[0].content[0].text, /每条 marketing_goal 描述本张的具体用途/);
   assert.equal(body.text.format.schema.properties.items.items.properties.reference_indexes.maxItems, undefined);
 });
 
@@ -36,6 +90,162 @@ test("audience segments retain concrete contexts and reject invalid evidence", (
   const invalid = structuredClone(input.productInsights);
   invalid.audience_segments[0].fact_ids = ["missing"];
   assert.equal(normalizeCreationProductInsights(invalid, { referenceCount: 1 }).audienceSegments.length, 2);
+});
+
+test("storyboard slots discard invalid facts, repeated openings and overflow without reassigning them", () => {
+  const { input } = marketingPlanFixture();
+  const start = { slot: 2, opening: "并肩站在窗边观察商品", fact_ids: ["appearance"] };
+  const insights = normalizeCreationProductInsights({ ...input.productInsights, storyboard_openings: [
+    { ...start, slot: 1, fact_ids: ["appearance", "unknown"] }, start,
+    { ...start, slot: 3 }, { ...start, opening: "相同位置" },
+    { ...start, slot: 10, opening: "第十套的采购核对镜头" }, { ...start, slot: 11, opening: "超出分析预算" },
+  ] }, { referenceCount: 1 });
+  assert.deepEqual(insights.storyboardOpenings, [
+    { slot: 2, opening: start.opening, factIds: ["appearance"] },
+    { slot: 10, opening: "第十套的采购核对镜头", factIds: ["appearance"] },
+  ]);
+});
+
+test("a free storyboard auxiliary render follows its planned background with a product-specific opening", () => {
+  const { input, payload } = marketingPlanFixture(3);
+  const effect = payload.items[1];
+  effect.image_type = "comparison-proof";
+  const surfaceTint = "A faint amber surface tint on the back and fingers, without a glowing outline.";
+  effect.prompt = `Entire closed glove over a midnight-blue backdrop. ${surfaceTint}`;
+  effect.creative_brief.visual_form = "functional-render";
+  effect.creative_brief.effect_visual = surfaceTint;
+  const plan = applyCreationMarketingPlan(buildCreationPlan(input), payload, {
+    count: 3, referenceCount: 1, primaryIndex: 1, storyboardStart: { sourceIndex: 2 },
+  });
+  assert.match(plan.items[0].prompt, /OPENING IMAGE/);
+  assert.match(plan.items[1].prompt, /midnight-blue backdrop[\s\S]+AUXILIARY RENDER/);
+  assert.match(plan.items[1].prompt, /preserve the authored subject count, pose, orientation, arrangement, camera angle and physical support/i);
+  assert.ok(plan.items[1].prompt.includes(surfaceTint));
+  assert.match(plan.items[1].prompt, /Use the planned effect treatment, boundary and intensity/);
+  assert.match(plan.items[1].prompt, /distinct translucent diagram layer[\s\S]+boundary legible[\s\S]+true base color/);
+  assert.doesNotMatch(plan.items[1].prompt, /warm emissive heat flow|shaped key and rim lighting/);
+  assert.doesNotMatch(plan.items[1].prompt, /choose a new reference-supported pose|arrangement of the complete sellable unit/i);
+  assert.doesNotMatch(plan.items[1].prompt, /WHITE RENDER:/);
+  const legacy = applyCreationMarketingPlan(buildCreationPlan(input), payload, { count: 3, referenceCount: 1, primaryIndex: 1 });
+  assert.match(legacy.items[1].prompt, /CONTEXTUAL RENDER:/);
+  assert.match(legacy.items[1].prompt, /choose a new reference-supported pose/i);
+});
+
+test("the retired catalog option is absent in new planning and available for a platform hard requirement", () => {
+  const { input, payload } = marketingPlanFixture(1);
+  const base = buildCreationPlan(input);
+  const options = { count: 1, referenceCount: 1, primaryIndex: 1 };
+  const catalog = payload.items[0];
+  catalog.image_type = "clean-catalog-main";
+  catalog.prompt = "Show the complete product on a charcoal workbench with restrained side light.";
+  const types = (plan) => buildCreationMarketingContext(input, plan, referenceImages).allowed_image_types.map(({ image_type }) => image_type);
+  assert.ok(!types(base).includes("clean-catalog-main"));
+  const opened = applyCreationMarketingPlan(base, payload, options).items[0];
+  assert.equal(opened.imageType, "generic-hero");
+  assert.match(opened.prompt, /charcoal workbench/);
+  assert.doesNotMatch(opened.prompt, /RGB 255|STRICT WHITE PRODUCT|WHITE RENDER/);
+
+  base.platformProfile = { ...base.platformProfile, slots: [{ imageType: "clean-catalog-main", constraints: [{ level: "blocking" }] }] };
+  catalog.creative_brief.visual_form = "product-photograph";
+  assert.ok(types(base).includes("clean-catalog-main"));
+  const required = applyCreationMarketingPlan(base, payload, options).items[0];
+  assert.equal(required.imageType, "clean-catalog-main");
+  assert.match(required.prompt, /STRICT WHITE PRODUCT.*RGB 255/);
+});
+
+test("new marketing drafts send unrequested white settings to repair, including selected render roles", () => {
+  const { input, payload } = marketingPlanFixture(4);
+  const [opening, cg, detail, acceptable] = payload.items;
+  opening.image_type = "clean-catalog-main";
+  opening.prompt = "Pure white RGB 255/255/255 studio background. Frame the entire pair on a matte platform.";
+  cg.image_type = "ownership-atmosphere";
+  cg.creative_brief.visual_form = "commercial-cg";
+  cg.creative_brief.text_density = "none";
+  cg.creative_brief.scene = "纯白商业CG棚拍台面";
+  detail.image_type = "comparison-proof";
+  detail.prompt = "Vue de près sur fond blanc, cadrée sur le gant.";
+  acceptable.prompt = "在试戴长凳旁展示操作，白色 HOT 印字保持原样，避免白底。";
+  const base = buildCreationPlan(input);
+  const options = { count: 4, referenceCount: 1, primaryIndex: 1, selectedRoles: ["hero", "atmosphere", "effect-comparison"] };
+  const plan = applyCreationMarketingPlan(base, payload, { ...options, userSupplement: "突出操作结构" });
+  assert.deepEqual(plan.marketingPlan.validation.removedItems.map(({ sourceIndex }) => sourceIndex), [1, 2, 3]);
+  assert.ok(plan.marketingPlan.validation.removedItems.every(({ reason }) => /按商品用途重做背景/u.test(reason)));
+  assert.equal(plan.items[0].marketingAssignment.authoredPrompt, acceptable.prompt);
+
+  const explicit = applyCreationMarketingPlan(base, payload, { ...options, userSupplement: "请用纯白棚拍背景。" });
+  assert.equal(explicit.items[0].marketingAssignment.authoredPrompt, opening.prompt);
+  assert.equal(explicit.items[1].marketingAssignment.creativeBrief.scene, cg.creative_brief.scene);
+
+  const locked = applyCreationMarketingPlan(base, payload, { ...options, lockedItems: [opening] });
+  assert.equal(locked.items[0].prompt, opening.prompt);
+  const frozen = applyCreationMarketingPlan(locked, { items: [opening] }, { count: 1, referenceCount: 1, primaryIndex: 1, allowPartial: false });
+  assert.equal(frozen.items[0].prompt, opening.prompt);
+  assert.equal(frozen.items[0].imageType, "clean-catalog-main");
+});
+
+test("automatic storyboard information layouts receive no heat rendering directive", () => {
+  const { input, payload } = marketingPlanFixture(3);
+  const detail = payload.items[2];
+  detail.image_type = "comparison-proof";
+  detail.prompt = "Photograph the palm texture and glove fit in neutral light.";
+  Object.assign(detail.creative_brief, { visual_form: "information-layout", effect_visual: "" });
+  const plan = applyCreationMarketingPlan(buildCreationPlan(input), payload, {
+    count: 3, referenceCount: 1, primaryIndex: 1, storyboardStart: { sourceIndex: 2 },
+  });
+  assert.match(plan.items[2].prompt, /VISIBLE PRODUCT SURFACES:/u);
+  assert.match(plan.items[2].prompt, /Follow the authored crop and subject count/u);
+  assert.doesNotMatch(plan.items[2].prompt, /AUXILIARY RENDER:|warm emissive heat flow/u);
+});
+
+test("source-backed heat fills stay on dorsal fabric in full and cropped views", () => {
+  const { input, payload } = marketingPlanFixture(3);
+  payload.product_insights.confirmed_facts.find(({ id }) => id === "heat").text = "产品说明标注内置加热芯片，五指与手背加热。";
+  const [hero, coverage, detail] = payload.items;
+  coverage.image_type = "comparison-proof";
+  coverage.creative_brief.visual_form = "functional-render";
+  coverage.creative_brief.effect_visual = "Un remplissage de surface orange translucide couvre le dos de la main et les cinq doigts.";
+  coverage.prompt = "Une main vue de dos, fond sombre, halo orange doux. " + coverage.creative_brief.effect_visual;
+  detail.image_type = "detail-macro";
+  detail.fact_ids.push("heat");
+  detail.creative_brief.visual_form = "macro-evidence";
+  detail.creative_brief.effect_visual = "Le remplissage de surface s’arrête au bord du tissu de l’index.";
+  detail.prompt = "L’index est vu de dos, la paume reste hors champ. " + detail.creative_brief.effect_visual;
+  const options = { count: 3, referenceCount: 1, primaryIndex: 1, storyboardStart: { sourceIndex: 2 } };
+  const basePlan = buildCreationPlan(input);
+  const plan = applyCreationMarketingPlan(basePlan, payload, options);
+  assert.equal(plan.items[0].itemId, hero.item_id);
+  assert.doesNotMatch(plan.items[0].prompt, /HEAT AREA DIAGRAM/u);
+  assert.match(plan.items[1].prompt, /HEAT AREA DIAGRAM:[^\n]+Interpret any authored halo as this bounded overlay/u);
+  assert.match(plan.items[2].prompt, /MACRO CROP:[\s\S]+HEAT AREA DIAGRAM:[^\n]+edges of the actual fabric[^\n]+opposite palm/u);
+  assert.match(plan.items[2].prompt, /Match the original tip coverage in the reference/u);
+  assert.doesNotMatch(plan.items[2].prompt, /AUXILIARY RENDER:/u);
+  const manual = applyCreationMarketingPlan(basePlan, payload, { ...options, selectedRoles: ["", "effect-comparison"] });
+  assert.doesNotMatch(manual.items[1].prompt, /HEAT AREA DIAGRAM/u);
+  Object.assign(coverage.creative_brief, { functional_role: "fusion", focus_fact_id: "heat", typography: "Titre en haut et légende discrète" });
+  const fusion = applyCreationMarketingPlan(basePlan, payload, { ...options, functionalRenders: true, fusionScreenDemo: false });
+  const fusionPrompt = fusion.items[1].prompt;
+  assert.match(fusionPrompt, /thumb, index, middle, ring, and little fingers through all five closed fabric tips/u);
+  assert.match(fusionPrompt, /SCREEN USE IN COPY ONLY/u);
+  assert.equal(buildCreationSubmittedPlan({ effectivePlan: fusion }).items[1].prompt, fusionPrompt);
+});
+
+test("storyboard partial photographs and macros keep the planned frame boundaries", () => {
+  const { input, payload } = marketingPlanFixture(3);
+  const [, photo, macro] = payload.items;
+  photo.image_type = "detail-macro";
+  photo.prompt = "Photograph the glove from the fingers to the base of the wrist, with the controller out of frame.";
+  photo.creative_brief.visual_form = "product-photograph";
+  photo.creative_brief.effect_visual = "";
+  macro.prompt = "Photograph the wrist controller and wrist seam in macro, with all fingers out of frame.";
+  const plan = applyCreationMarketingPlan(buildCreationPlan(input), payload, {
+    count: 3, referenceCount: 1, primaryIndex: 1, storyboardStart: { sourceIndex: 2 },
+  });
+  assert.doesNotMatch(plan.items[0].prompt, /FRAME BOUNDARIES:/u);
+  assert.match(plan.items[1].prompt, /FRAME BOUNDARIES:.*match the visible structure and markings within the crop\.[\s\S]*controller out of frame/u);
+  assert.match(plan.items[1].prompt, /^PRODUCT FIDELITY:.*surfaces in this shot/u);
+  assert.match(plan.items[1].prompt, /let the product continue beyond the frame edge/u);
+  assert.match(plan.items[1].prompt, /show the point of contact.*bend visible at the relevant joints/u);
+  assert.match(plan.items[2].prompt, /MACRO CROP:[\s\S]*fingers out of frame/u);
 });
 
 async function planned(count = 20, modify = (value) => value) {
@@ -267,17 +477,14 @@ test("frozen plans, stored items and repair retain exact prompts and reference a
 for (const [name, mutation, error] of [
   ["short batch", (payload) => { payload.items.pop(); }, /20 条.*19 条/],
   ["duplicate id", (payload) => { payload.items[2].item_id = payload.items[0].item_id; }, /独立任务/],
-  ["duplicate prompt", (payload) => { payload.items[2].prompt = payload.items[0].prompt; }, /独立任务/],
   ["unknown fact", (payload) => { payload.items[0].fact_ids.push("missing"); }, /商品事实/],
   ["unknown buyer", (payload) => { payload.items[0].audience_ids = ["missing"]; }, /audience_ids/],
   ["unknown reference", (payload) => { payload.items[0].reference_indexes = [2]; }, /参考图分配无效/],
   ["duplicate reference", (payload) => { payload.items[0].reference_indexes = [1, 1]; }, /参考图分配无效/],
   ["empty prompt", (payload) => { payload.items[0].prompt = ""; }, /完整提示词/],
   ["unknown type", (payload) => { payload.items[0].image_type = "not-a-type"; }, /有效图型/],
-  ["duplicate goal", (payload) => { payload.items[2].marketing_goal = payload.items[0].marketing_goal; }, /独立任务/],
   ["missing title", (payload) => { payload.items[8].title = ""; }, /第 9 条缺少图片标题/],
   ["role instead of image type", (payload) => { payload.items[8].image_type = "effect-comparison"; }, /第 9 条没有有效图型（effect-comparison）/],
-  ["repeated ninth goal", (payload) => { payload.items[8].marketing_goal = payload.items[0].marketing_goal; }, /第 9 条营销目标.*重复/],
 ]) {
   test(`invalid AI ${name} removes only the unusable task after bounded repair`, async () => {
     const { plan, calls } = await planned(20, (payload) => { mutation(payload); return payload; });
@@ -292,6 +499,17 @@ for (const [name, mutation, error] of [
     else assert.match(validation.removedItems[0].reason, error);
   });
 }
+
+test("twenty valid tasks with shared goals and prompts stay available after one planning request", async () => {
+  const { plan, calls } = await planned(20, (payload) => {
+    payload.items[2].prompt = payload.items[0].prompt;
+    payload.items[8].marketing_goal = payload.items[0].marketing_goal;
+    return payload;
+  });
+  assert.equal(calls, 1);
+  assert.equal(plan.imageCount, 20);
+  assert.ok(plan.marketingPlan.quality.issues.some((issue) => issue.code === "duplicate-task" && issue.severity === "warning"));
+});
 
 test("planning context preserves user locks and a changed product invalidates the fingerprint", () => {
   const { input, payload } = marketingPlanFixture(6);

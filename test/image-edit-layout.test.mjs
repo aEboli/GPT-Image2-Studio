@@ -69,7 +69,7 @@ test("image edit mode is exposed as an independent Create view", async () => {
   assert.match(view, /imageEditMaskOverlayCanvas:\s*document\.querySelector\("#imageEditMaskOverlayCanvas"\)/);
   assert.match(view, /imageEditLocalMaskStatus:\s*document\.querySelector\("#imageEditLocalMaskStatus"\)/);
   assert.match(view, /function renderImageEditOutputFormatOptions\(\)/);
-  assert.match(view, /function createImageEditJob\(payload = null\)/);
+  assert.match(view, /function createImageEditJob\(\)/);
   assert.match(view, /function renderImageEditLocalMaskEditor\(\)/);
   assert.match(view, /function buildLocalMaskPayload\(\)/);
   assert.match(view, /mode:\s*"image-edit"/);

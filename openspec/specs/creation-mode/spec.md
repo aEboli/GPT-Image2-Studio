@@ -59,7 +59,7 @@ Ordinary carousel item prompts SHALL be organized as separate lines for the task
 
 ### Requirement: Creation Mode generates configurable ecommerce sets
 
-The system SHALL generate one set for one product with quick presets of 4, 6, 8, 10, 12, 14, or 16 ecommerce marketing roles and SHALL allow the user to customize which of the 16 image roles are generated for the current set: hero, benefit, scene, multi-angle, atmosphere, product detail, brand story, size/capacity/fit, effect comparison, specification table, craft process, accessory/gift, series showcase, ingredient/material, after-sales, and usage suggestion. The system SHALL keep those role IDs stable while presenting conversion-oriented Chinese role labels: 首图成交主视觉, 目标人群共鸣图, 适用多场景图, 多角度产品展示图, 商业 CG 渲染图, 产品细节特写图, 品牌质感/礼品价值图, 尺寸容量适配图, 功能效果渲染图, 参数规格图, 品质工艺证明图, 到手清单/配件图, 多款式/SKU选择图, 材质成分解析图, 痛点图, and 卖点图. The system SHALL also allow the user to choose an industry template for general ecommerce, apparel, beauty, food, consumer electronics, home/living products, or a searchable fourth-level ecommerce category template. The system SHALL support a set-level visual-language selector that defaults to `classic-commercial` and keeps the generated set visually consistent across lighting, tone, material treatment, realism level, and brand atmosphere. When the user uses a preset without custom role changes and no non-general industry template is selected, the first four roles SHALL remain 首图成交主视觉, 目标人群共鸣图, 适用多场景图, and 多角度产品展示图. Newly planned SKU items SHALL use one complete subject per distinct sellable SKU; only historical frozen plans may preserve a previously recorded combination count.
+The system SHALL generate one set for one product with quick presets of 4, 6, 8, 10, 12, 14, or 16 ecommerce marketing roles and SHALL allow the user to customize which of the 16 image roles are generated for the current set: hero, benefit, scene, multi-angle, atmosphere, product detail, brand story, size/capacity/fit, effect comparison, specification table, craft process, accessory/gift, series showcase, ingredient/material, after-sales, and usage suggestion. The system SHALL keep those role IDs stable while presenting conversion-oriented Chinese role labels: 首图成交主视觉, 目标人群共鸣图, 适用多场景图, 多角度产品展示图, 商业 CG 渲染图, 产品细节特写图, 品牌质感/礼品价值图, 尺寸容量适配图, 功能效果渲染图, 参数规格图, 品质工艺证明图, 到手清单/配件图, 多款式/SKU选择图, 材质成分解析图, 痛点图, and 卖点图. 系统 SHALL 使用用户指定的《SHEIN欧区商品类目_授权店铺_2026-11-19.xlsx》完整替换新套图的类目目录，保留 7,227 个节点的类目 ID、中文名称及父子关系。系统 SHALL 将 6,314 个末级类目作为可选模板，选择值继续使用 `category:` 前缀及源表类目 ID。未选择有效模板时 SHALL 使用通用电商。 The system SHALL support a set-level visual-language selector that defaults to `classic-commercial` and keeps the generated set visually consistent across lighting, tone, material treatment, realism level, and brand atmosphere. When the user uses a preset without custom role changes and no non-general industry template is selected, the first four roles SHALL remain 首图成交主视觉, 目标人群共鸣图, 适用多场景图, and 多角度产品展示图. Newly planned SKU items SHALL use one complete subject per distinct sellable SKU; only historical frozen plans may preserve a previously recorded combination count.
 
 #### Scenario: User starts a conversion-oriented creation set
 
@@ -187,35 +187,30 @@ The system SHALL generate one set for one product with quick presets of 4, 6, 8,
 
 #### Scenario: User chooses a category industry template progressively
 
-- **WHEN** the user opens the Creation Mode industry template browser
-- **THEN** the main form shows a single current-category control instead of occupying the form with multiple category columns
-- **AND** the system opens a floating dropdown that shows only first-level categories by default
-- **AND** choosing a first-level category keeps the dropdown open and replaces the list with matching second-level categories
-- **AND** choosing a second-level category replaces the list with matching third-level categories
-- **AND** choosing a third-level category replaces the list with matching fourth-level category templates
-- **AND** the main control displays the currently chosen category name while the user progresses through the hierarchy
-- **AND** previous broad industry template choices such as apparel, beauty, food, consumer electronics, or home/living are not shown as selectable templates
-- **WHEN** the user selects a fourth-level category template
-- **THEN** the role picker updates to that category template's recommended role combination
-- **AND** the planned prompts include the selected fourth-level category's path-specific visual and compliance guidance
-- **AND** the generation and plan-preview requests include the selected category-coded industry template
+- **WHEN** 用户打开套图模式的行业模板控件
+- **THEN** 浮层从一级类目开始，选择分组后按父类目 ID 展示其子节点
+- **AND** 同一个父节点下的同名分组显示各自的类目 ID，并进入各自的子目录
+- **WHEN** 用户选择二级、三级或四级的末级类目
+- **THEN** 系统按该末级类目更新角色推荐，并在规划和生成参数中提交 `category:<ID>`
+- **AND** 计划保留 SHEIN 类目中文名和完整路径，并应用对应的视觉指导
 
 #### Scenario: User searches third-level or fourth-level category templates
 
-- **WHEN** the user searches Creation Mode industry templates by third-level category name, fourth-level category name, or category code
-- **THEN** the system shows matching category templates named by their fourth-level category
-- **AND** the search results only contain fourth-level category templates, not the previous broad industry templates
-- **AND** the search does not return category templates for queries that only match first-level or second-level category names
-- **AND** duplicate fourth-level names remain distinguishable by their full category path
-- **AND** the selected category template is submitted using its unique category code
-- **AND** the planned prompts include category-path-specific visual guidance for that fourth-level category
+- **WHEN** 用户按类目名称、完整路径或末级类目 ID 搜索
+- **THEN** 搜索结果显示匹配的末级类目和完整路径，纯数字 ID 只匹配对应的末级类目
+- **AND** 缺失于该表的旧类目编码无法选中
 
 #### Scenario: Smart reference analysis selects a category template
 
-- **WHEN** Creation reference-image smart analysis identifies a product category with enough context to match a fourth-level category template
-- **THEN** the system switches the industry template control to that category template
-- **AND** the role picker updates to that category template's recommended role combination
-- **AND** the analysis feedback names the matched category path
+- **WHEN** 当前参考图识别得到足以确定具体 SHEIN 末级类目的名称或上下文
+- **THEN** 系统应用该末级类目并更新角色推荐，识别反馈展示完整类目路径
+
+#### Scenario: 用户打开含旧类目的历史套图
+
+- **WHEN** 用户查看之前已冻结、包含已撤下类目的套图
+- **THEN** 历史套图保留当时保存的类目及提示词
+- **WHEN** 用户以已撤下的类目重新规划
+- **THEN** 系统按通用电商规划，用户仍可从 SHEIN 目录选择新的类目
 
 #### Scenario: Product information is missing
 
@@ -835,27 +830,32 @@ The system SHALL let users permanently delete the current Creation set record, a
 - **AND** the default filter state cannot be used as an implicit Delete all action
 
 ### Requirement: Creation record deletion is confirmed and path-safe
-The system SHALL present an application-modal confirmation before any Creation record deletion, SHALL send a bounded non-empty list of distinct set IDs, and SHALL resolve every recursive filesystem deletion as a non-root descendant of the configured output directory. Deletion SHALL be idempotent for records that no longer exist and SHALL NOT race a browser-known active Creation generation or planning operation.
+系统 SHALL 在删除套图记录前显示应用内确认对话框，并提交非空、去重的套图 ID 列表。套图删除 MUST NOT 仅因目标套数超过 500 或其他固定套数阈值而拒绝请求。接口 SHALL 按请求体字节数限制输入。每个递归删除的路径 MUST 是配置输出目录内的非根子路径。删除已不存在的记录 SHALL 保持幂等，并且 MUST NOT 与浏览器中已知的套图生成或规划操作并发执行。
 
 #### Scenario: User cancels deletion
-- **WHEN** the deletion confirmation is dismissed, cancelled, or closed with Escape
-- **THEN** no deletion request is sent
-- **AND** all records, generated files, metadata, selection, and filters remain unchanged
+- **WHEN** 用户取消、关闭或按 Escape 退出删除确认对话框
+- **THEN** 浏览器不发送删除请求
+- **AND** 记录、生成文件、元数据、勾选和筛选保持不变
 
 #### Scenario: Requested ID does not exactly match its manifest
-- **WHEN** a requested set ID resolves through filename sanitization to a manifest whose stored set ID is different
-- **THEN** the store does not delete that manifest or any referenced directory
-- **AND** the requested ID is reported as not found
+- **WHEN** 请求中的套图 ID 经文件名清理后指向的清单保存了不同的套图 ID
+- **THEN** 存储层不删除该清单或它引用的目录
+- **AND** 将请求中的套图 ID 报告为未找到
 
 #### Scenario: Manifest contains an unsafe output directory
-- **WHEN** a manifest has an empty, root, absolute, traversing, or otherwise out-of-root `relativeDir`
-- **THEN** the store does not recursively delete that directory
-- **AND** no other output directory is affected
+- **WHEN** 清单的 `relativeDir` 为空、指向根目录、使用绝对路径、包含路径穿越或以其他方式超出输出目录
+- **THEN** 存储层不递归删除该目录
+- **AND** 其他输出目录不受影响
 
 #### Scenario: Creation work is active
-- **WHEN** Creation planning, generation, or another record deletion is active in the browser
-- **THEN** all Creation record deletion commands are disabled
-- **AND** the browser does not start a competing delete request
+- **WHEN** 浏览器正在执行套图规划、生成或另一项记录删除
+- **THEN** 所有套图记录删除操作均禁用
+- **AND** 浏览器不发起并发删除请求
+
+#### Scenario: Selected or filtered deletion exceeds 500 sets
+- **WHEN** 用户确认删除 978 套已勾选或匹配显式筛选条件的记录
+- **THEN** 浏览器在一次请求中提交全部目标的去重 ID
+- **AND** 接口返回全部目标的删除结果，并保留不在目标内的记录及其文件
 
 ### Requirement: Creation set records can be filtered by creation time
 The system SHALL let users filter Creation set records by the manifest `createdAt` value using All, Today, Recent 7 days, Older, or one exact local calendar date. Time filtering SHALL combine with keyword search, and the record count, empty state, detail selection, visible list, and filtered deletion target SHALL derive from the same complete filtered collection before the visible list rendering limit is applied.
@@ -1126,27 +1126,23 @@ The system SHALL show an orange boundary highlight around both current and saved
 
 ### Requirement: 摩托车骑行护目镜使用真实四级类目
 
-Creation Mode SHALL 提供代码为 `C10-006-001-005`、名称为“骑行护目镜”、路径为“汽车摩托 > 摩托车用品 > 摩托装备 > 骑行护目镜”的四级商品类目，并 SHALL 在类目选择、搜索、参考分析自动匹配、计划和新套图记录中使用该稳定类目代码与路径。
+Creation Mode SHALL 对新套图使用 SHEIN 类目 `15181`（汽车用品 > 摩托车及装备配件 > 摩托车防护配件 > 摩托车护目镜）。
 
 #### Scenario: 用户搜索并选择骑行护目镜
-- **WHEN** 用户按 `C10-006-001-005`、骑行护目镜或完整类目路径搜索四级类目
-- **THEN** 系统返回名称为“骑行护目镜”的唯一类目模板
-- **AND** 选择后控件、计划和新套图记录显示完整真实类目路径而不是“通用电商”
+- **WHEN** 用户按 `15181`、摩托车护目镜或完整类目路径搜索
+- **THEN** 系统返回摩托车护目镜类目，规划使用该 ID 和完整路径
 
 #### Scenario: 明确的摩托骑行风镜自动命中
-- **WHEN** 参考分析文本同时包含摩托车或机车语境以及护目镜或风镜商品词
-- **THEN** 系统自动匹配 `C10-006-001-005`
-- **AND** 旧自动类目不会被继承到本轮商品上下文
+- **WHEN** 识别文本同时包含摩托车或机车语境以及护目镜或风镜商品词
+- **THEN** 系统自动匹配 `15181`
 
 #### Scenario: 宽泛护目镜文本保持未匹配
-- **WHEN** 参考分析文本只包含“护目镜”或“风镜”而没有摩托车、摩托或机车语境
-- **THEN** 系统不自动匹配骑行护目镜
-- **AND** 系统不因此覆盖用户手工选择的类目或误匹配工业防护眼镜
+- **WHEN** 识别文本只包含护目镜或风镜的宽泛称谓
+- **THEN** 系统保留人工选择并且不自动选中摩托车护目镜
 
 #### Scenario: 修正已有错误回退记录
-- **WHEN** 已知受影响的摩托车骑行风镜记录因类目库缺失而保存为通用电商
-- **THEN** 系统维护操作将其顶层当前类目修正为 `C10-006-001-005` 及完整类目路径
-- **AND** 已冻结的历史逐图提示词保持不变并可作为生成时审计证据
+- **WHEN** 用户查看已完成类目修正的历史摩托车护目镜套图
+- **THEN** 历史套图显示当时已保存的类目、路径和冻结提示词
 
 ### Requirement: Image-count overrides preserve the compatible image-type catalog
 
@@ -1248,11 +1244,11 @@ The SKU color normalizer SHALL reject ambiguous token occurrences inside unrelat
 - **AND** no English color token remains in that label
 
 ### Requirement: Product-name category matching requires reliable category semantics
-Automatic fourth-level category matching from a product name SHALL use exact category identity, explicit aliases, or existing scored context that reliably identifies the category path. A unique but broad leaf-name suffix alone SHALL NOT select or write a category.
+Automatic SHEIN leaf category matching from a product name SHALL use exact category identity, explicit aliases, or existing scored context that reliably identifies the category path. A unique but broad leaf-name suffix alone SHALL NOT select or write a category.
 
 #### Scenario: Unrelated products share a broad leaf suffix
 - **WHEN** a product name is `钢琴支架`, `硬盘支架`, `相机支架`, or `投影仪支架` without mobile-accessory context
-- **THEN** the system does not assign `数码电子 > 手机通讯 > 手机配件 > 支架`
+- **THEN** the system does not assign a SHEIN phone mount category
 - **AND** automatic selection falls back without overwriting a manual category
 
 ### Requirement: 功能效果渲染图以单一主体呈现完整功能
@@ -2062,7 +2058,7 @@ Every ordinary Creation carousel item that is not governed by a preserved legacy
 
 ### Requirement: Creation prompts are free of internal planning labels and translated to the target language
 
-Creation item prompts SHALL NOT contain internal planning metadata labels, including `Category template:`, `Ecommerce category path:`, a `Product category:` line naming a category code, `Scenario:` labels, and `Role focus:` or `Role category focus:` labels. Selected category and scenario values SHALL remain available in the plan parameters. For a fourth-level category template, each role SHALL contribute only its most specific category guidance once.
+Creation item prompts SHALL NOT contain internal planning metadata labels, including `Category template:`, `Ecommerce category path:`, a `Product category:` line naming a category code, `Scenario:` labels, and `Role focus:` or `Role category focus:` labels. Selected category and scenario values SHALL remain available in the plan parameters. For a leaf category template, each role SHALL contribute only its most specific category guidance once.
 
 The dimension and size-capacity image SHALL render only the listed specification values as canvas labels; other wording printed on the reference images SHALL stay off that canvas.
 
@@ -2070,7 +2066,7 @@ When a Creation set is submitted for generation and an item's target language is
 
 #### Scenario: Category template metadata stays out of prompts
 
-- **WHEN** the user plans a set with a fourth-level category template
+- **WHEN** the user plans a set with a leaf category template
 - **THEN** no item prompt contains the category template name label, the category path label, the category code, or a role category focus label
 - **AND** each role prompt still contains that role's category-specific visual guidance
 
@@ -2419,18 +2415,18 @@ AI 模式普通营销轮播 SHALL 支持 1–20 张，并以独立 ID 标识同�
 
 ### Requirement: Creation Mode 图片使用按角色区分的信息层级
 
-Creation Mode SHALL 根据分配给当前图片的商品和证据构建信息丰富的角色布局。首图 SHALL 请求一个占主导位置且与来源一致的商品、相关背景、在有依据时使用的两个至四个圆形使用场景小窗，以及由已提供的卖点、控制部件、材质或规格组成的紧凑底部功能区。卖点、功能、规格、尺寸、场景、包装、多角度和细节角色 SHALL 请求与其分配事实匹配的简洁辅助面板、标签、标注线或视图结构。所有视觉面板 SHALL 保持同一个商品身份，并且 SHALL 只使用分配给当前图片的事实。来源不支持某个面板或声明时，提示词 SHALL 留出该内容而不自行补充。
+本地模板规划 SHALL 根据分配给当前图片的商品和证据构建信息丰富的角色布局。首图 SHALL 请求一个占主导位置且与来源一致的商品、相关背景、在有依据时使用的两个至四个圆形使用场景小窗，以及由已提供的卖点、控制部件、材质或规格组成的紧凑底部功能区。卖点、功能、规格、尺寸、场景、包装、多角度和细节角色 SHALL 请求与其分配事实匹配的简洁辅助面板、标签、标注线或视图结构。所有视觉面板 SHALL 保持同一个商品身份，并且 SHALL 只使用分配给当前图片的事实。来源不支持某个面板或声明时，提示词 SHALL 留出该内容而不自行补充。
 
 #### Scenario: 首图具备商品与证据层级
 
-- **WHEN** 规划集合拥有商品参考图以及已确认的功能或场景证据
+- **WHEN** 本地模板规划集合拥有商品参考图以及已确认的功能或场景证据
 - **THEN** 首图提示词请求大尺寸商品主体、相关背景、圆形场景小窗和底部功能区
 - **AND** 画面标签只使用选定语言中的已提供事实
 - **AND** 每个小窗都展示同一个已提供商品
 
 #### Scenario: 功能图和场景图使用信息化布局
 
-- **WHEN** 当前角色拥有功能、卖点、规格、场景、包装、细节或产品视图证据
+- **WHEN** 本地模板的当前角色拥有功能、卖点、规格、场景、包装、细节或产品视图证据
 - **THEN** 提示词请求与角色匹配的面板、标签、标注线或视图，让分配事实易于比较
 - **AND** 商品身份、部件数量和实体文字继续绑定到主商品来源
 - **AND** 未确认事实和场景道具不会被当作商品功能或包装内物品
@@ -2642,7 +2638,7 @@ Creation Mode SHALL render newly authored text outside the supplied product or p
 
 ### Requirement: AI 营销规划隔离不可用条目并同步有效数量
 
-系统 SHALL 在完整营销规划响应解析成功后独立校验每条任务。普通条目的事实失效、分析引用错误、无效或重复 ID／提示词／营销目标、空提示词或标题、图型错误、用户所选普通图型不匹配、参考图编号错误、单图参考数量或字节超限 SHALL 标记为条目错误并从生图计划移除。系统 SHALL 保留原始序号、可用的 ID／标题和原因，将请求范围内的被拒位置和未返回位置纳入现有最多两轮局部修复。修复 SHALL 复用服务端已确认分析，缺乏证据的方向 SHALL 重写为有依据的任务，MUST NOT 仅删除未知引用、替换事实 ID 或虚构证据来放行原有无依据画面。合格条目、选型、锁定内容和平台硬约束 SHALL 保留。修复仍未通过的条目 MUST NOT 排队、补图或计入未完成数量；失败条目 MUST NOT 占用有效条目的去重键，也 MUST NOT 任意裁剪依据图来绕过预算。
+系统 SHALL 在完整营销规划响应解析成功后独立校验每条任务。普通条目的事实失效、分析引用错误、无效或重复 ID、空提示词或标题、图型错误、用户所选普通图型不匹配、参考图编号错误、单图参考数量或字节超限 SHALL 标记为条目错误并从生图计划移除。系统 SHALL 保留原始序号、可用的 ID／标题和原因，将请求范围内的被拒位置和未返回位置纳入现有最多两轮局部修复。修复 SHALL 复用服务端已确认分析，缺乏证据的方向 SHALL 重写为有依据的任务，MUST NOT 仅删除未知引用、替换事实 ID 或虚构证据来放行原有无依据画面。合格条目、选型、锁定内容和平台硬约束 SHALL 保留。修复仍未通过的条目 MUST NOT 排队、补图或计入未完成数量；失败条目 MUST NOT 占用有效条目的去重键，也 MUST NOT 任意裁剪依据图来绕过预算。
 
 系统 SHALL 显示请求数、最终实际可用数和移除／缺少数量。完整 JSON 少条 SHALL 先修复未返回位置，再保留有效条目并标记剩余缺少数量；多条 SHALL 将原请求范围外的任务标记为超范围并移除，MUST NOT 为超范围位置补规划或生成。当前表单的“套图数量” SHALL 保持用户选择，不因资料不足、少返回或移除无效条目而自动减少；显式平台数量覆盖、普通轮播计数、有效总数、队列和保存记录 SHALL 与保留的启用任务一致。SKU 和源图重构 SHALL 继续独立计数。
 
@@ -2702,12 +2698,17 @@ Creation Mode SHALL render newly authored text outside the supplied product or p
 
 ### Requirement: 错误隔离保留整套阻断边界
 
-无法完整解析的响应、缺少非空顶层 items 且已有协议修复仍失败、全部普通营销任务在最多两轮局部修复后仍无效、共享主体无效、用户锁定项被更改／遗漏／移除或平台必需项被破坏时，系统 SHALL 明确报告整套阻断原因且不提交图片请求。初稿全部普通条目被拒但整套硬约束未被破坏时 SHALL 允许局部修复，不在修复前直接终止。部分接收的流式内容 MUST NOT 作为最终计划生图。已确认的账号级错误 SHALL 沿用现有停止规则；单张上游暂时性失败 SHALL 沿用现有单张失败和重试机制，MUST NOT 因本次规划剔除策略删除已生成结果。
+无法完整解析的响应、缺少顶层 items 数组且已有协议修复仍失败、共享主体无效或最终计划无法满足用户锁定项或平台必需项时，系统 SHALL 明确报告整套阻断原因且不提交图片请求。初稿全部普通条目被拒时 SHALL 允许局部修复，不在修复前直接终止。批量营销的完整响应 MAY 包含空 items 数组。普通单套初稿仍要求非空 items。部分接收的流式内容 MUST NOT 作为最终计划生图。已确认的账号级错误 SHALL 沿用现有停止规则；单张上游暂时性失败 SHALL 沿用现有单张失败和重试机制，MUST NOT 因本次规划剔除策略删除已生成结果。
 
-#### Scenario: 全部条目无效
-- **WHEN** 完整响应中所有普通营销条目均未通过校验
+#### Scenario: 普通单套的全部条目无效
+- **WHEN** 普通单套的完整响应中所有普通营销条目均未通过校验
 - **THEN** 系统使用已确认事实和原始位置进行最多两轮局部修复
 - **AND** 仍无有效条目时显示零条可用及错误原因，不报告成功，也不发出生图请求
+
+#### Scenario: 批量 AI 规划零条可用
+- **WHEN** 已启用 AI 营销且请求生成轮播图，完整初稿与局修结束后没有可用 AI 轮播图位
+- **THEN** 对应方案 SHALL 显示规划失败和缺项或校验原因
+- **AND** 该方案 MUST NOT 改用平台提示词、入队或发出生图请求。同批其他方案 SHALL 独立处理
 
 #### Scenario: 必需或锁定条目不可用
 - **WHEN** 待移除或遗漏条目破坏平台必需图要求或用户锁定内容
@@ -2775,7 +2776,7 @@ AI 营销规划摘要 SHALL 通过套图产物区的状态按钮展开为固定�
 
 ### Requirement: 营销任务区分真实使用价值并保持商品身份
 
-整套营销规划 SHALL 明确每图用途、主要购买问题、适用场景或证据焦点，并优先安排有事实支持的不同使用任务。系统 SHALL 审核只更换近义标题、背景或色调的重复任务，并在有界质量循环内仅修复冲突项，保护已确认合格项和用户锁定项；不能靠删去质量问题项伪装成合格整套。主参考图保真约束 SHALL 保护商品身份、部件和表面归属、标识、数量及参考支持的状态，MUST NOT 以分析外观锁作为第二外观依据；场景适应 MAY 改变参考支持的姿态、动作、环境和光照，但 MUST NOT 创造商品能力。
+整套营销规划 SHALL 明确每图用途、主要购买问题、适用场景或证据焦点，并优先安排有事实支持的不同使用任务。系统 SHALL 审核只更换近义标题、背景或色调的重复任务，并记录相似提醒，保护已确认合格项和用户锁定项；不能靠删去质量问题项伪装成合格整套。主参考图保真约束 SHALL 保护商品身份、部件和表面归属、标识、数量及参考支持的状态，MUST NOT 以分析外观锁作为第二外观依据；场景适应 MAY 改变参考支持的姿态、动作、环境和光照，但 MUST NOT 创造商品能力。
 
 #### Scenario: 白底图和到手清单姿态相似
 - **WHEN** 两图主体姿态相似但分别回答商品外观和实际包装内容两个有据可核对的问题
@@ -2783,7 +2784,7 @@ AI 营销规划摘要 SHALL 通过套图产物区的状态按钮展开为固定�
 
 #### Scenario: 两张雪景图只换近义标语
 - **WHEN** 两项购买问题、动作和证据表达相同，仅背景或标题近义改写
-- **THEN** 规划视图显示真实审核和局部修复阶段，修复后的任务提供独立新增信息
+- **THEN** 规划视图显示相似提醒，事实有效的图片直接生成
 - **AND** 生成前仍遵守平台必需项、用户锁定项和原有事实校验
 
 #### Scenario: 手套从静物改为骑行佩戴
@@ -2791,13 +2792,13 @@ AI 营销规划摘要 SHALL 通过套图产物区的状态按钮展开为固定�
 - **THEN** 场景和姿态可适应握持动作
 - **AND** 掌面防滑区域、手背控制部件和标识保持正确归属
 
-对真实使用图，系统 SHALL 独立核对实际操作、商品与使用者或设备的关系、景别和构图，SHALL NOT 只因更换卖点、标题、近义背景或交通工具就视为独立画面。相同操作与近似取景的重复任务 SHALL 进入局部修复；微距、白底展示和到手清单等不同任务 SHALL NOT 仅因共享商品或事实误报。
+对真实使用图，系统 SHALL 独立核对实际操作、商品与使用者或设备的关系、景别和构图，SHALL NOT 只因更换卖点、标题、近义背景或交通工具就视为独立画面。相同操作与近似取景的重复任务 SHALL 产生本地提醒；微距、白底展示和到手清单等不同任务 SHALL NOT 仅因共享商品或事实误报。
 
 #### Scenario: 握把近景只换卖点
 
 - **WHEN** 两张图同为冬季骑行戴手套握把的手部近景，但分别强调保暖和按钮便利
 - **THEN** 标记实际操作和画面重复，不因不同 evidence_focus 或 marketing_goal 漏报
-- **AND** 只修冲突项，改为有依据的不同动作、使用关系或独立证据任务
+- **AND** 事实与来源有效的位置全部可生成，生成前不再请求改写相似画面
 
 ### Requirement: 相同规划复用并可追踪实际模型调用
 
@@ -3021,7 +3022,14 @@ Newly planned Creation Mode prompts SHALL express product appearance through one
 
 ### Requirement: 套图按事实规划核心购买理由与可见功能
 
-系统 SHALL 从当前已确认商品事实中规划整套主购买理由，明确主要事实、买家收益和功能的画面表现。已有功能事实时，自动规划 SHALL 安排实际可见的功能表现；仅有功能名称、参数、引用 ID 或暖色背景 SHALL NOT 视为功能覆盖。此规则 SHALL 跨类目生效，不依赖特定商品名称。
+系统 SHALL 从当前已确认商品事实中规划整套主购买理由，明确主要事实、买家收益和功能的画面表现。主购买理由 SHALL 聚焦本套买家的一个具体购买触发点，核心功能证据 SHALL 独立绑定，允许围绕其它有据收益、外观和购买顾虑开场。已有功能事实时，自动规划 SHALL 安排实际可见的功能表现；仅有功能名称、参数、引用 ID 或暖色背景 SHALL NOT 视为功能覆盖。此规则 SHALL 跨类目生效，不依赖特定商品名称。
+
+#### Scenario: 辅助卖点与商品主要功能不同
+- **WHEN** 共享分析在已确认的功能事实中明确了商品的主要能力
+- **THEN** 功能审核采用经校验的功能 ID。新 VH 规划有足够图位及证据时，每套通过融合图展示已确认的共通主功能，其余功能按三张图的分工及本套购买理由选用
+- **AND** 批次初稿及局部修复将共通主功能的可见证明纳入融合图。使用动作或结构解释可以成为独立功能渲染的证据，同时满足该图的渲染和配文要求
+- **AND** 自动分镜的卖点说明页或细节页可以提供功能证据。图位须绑定已确认功能，套级证明、图位效果与最终生图提示词须共同表达商品上的同一可见效果
+- **AND** 旧分析缺少该字段时继续使用已有的事实排序
 
 #### Scenario: 加热手套的核心功能需要可见表现
 - **WHEN** 已确认资料支持手套加热且自动套图容纳功能表现
@@ -3035,9 +3043,9 @@ Newly planned Creation Mode prompts SHALL express product appearance through one
 
 ### Requirement: 营销套图执行有上限的审核修复循环
 
-系统 SHALL 在初稿逐图事实与引用校验后审核整套策略缺失或无效、功能遗漏、购买问题和证据重复及明显的版式同质化。存在可修复问题时 SHALL 最多进行两轮局部 AI 修复，每轮重新校验。合格项、用户锁定项、平台强制项和已确认分析 SHALL 保持不变。除下述高置信重复任务外，普通质量建议在修复后仍未解决或没有可调整位置时 SHALL 作为可见警告保留，MUST NOT 阻断通过逐图事实与来源校验的图片；合格初稿 SHALL 不增加修复请求。真实来源失效、无可用轮播项及平台必需项无法满足时 SHALL 保留明确错误。
+系统 SHALL 在初稿逐图事实与引用校验后审核整套策略缺失或无效、功能遗漏、购买问题和证据重复及明显的版式同质化。存在可修复问题时 SHALL 最多进行两轮局部 AI 修复，每轮重新校验。合格项、用户锁定项、平台强制项和已确认分析 SHALL 保持不变。分镜之后的自由图有高置信重复时，与跨套高置信重复共用此预算。一般画面相似和版式集中 SHALL 记录提醒；其他普通质量建议在修复后仍未解决时 SHALL 保留为警告，MUST NOT 阻断通过逐图事实与来源校验的图片；合格初稿 SHALL 不增加修复请求。真实来源失效、无可用轮播项及平台必需项无法满足时 SHALL 保留明确错误。
 
-初稿中缺少购买理由、无效事实引用或功能证据不合格的整套策略 SHALL 进入该有界修复。只需修复策略时 SHALL 保留全部已通过图片及其提示词和参考分配，复用已确认分析，只返回修复后的策略与空 `items`。仅明确的策略修复请求 MAY 接受空 `items`，普通初稿 SHALL 继续要求非空图片任务。策略修复与图片修复 SHALL 共用最多两轮预算；策略元数据仍无效时 SHALL 不采用该元数据，并显示具体建议，MUST NOT 因此阻断图片事实与来源均有效的任务。无依据的单张功能表现 SHALL 单独排除并同步实际数量、冻结、生成和补图；MUST NOT 将无效引用写入最终提示词或伪造缺失内容。用户锁定提示词 MUST NOT 被静默改写。
+初稿中缺少购买理由、无效事实引用或功能证据不合格的整套策略 SHALL 进入该有界修复。只需修复策略时 SHALL 保留全部已通过图片及其提示词和参考分配，复用已确认分析，只返回修复后的策略与空 `items`。仅明确的策略修复请求 MAY 接受空 `items`，普通初稿 SHALL 继续要求非空图片任务。策略修复、跨套重复修复与图片修复 SHALL 共用最多两轮预算；策略元数据仍无效时 SHALL 不采用该元数据，并显示具体建议，MUST NOT 因此阻断图片事实与来源均有效的任务。无依据的单张功能表现 SHALL 单独排除并同步实际数量、冻结、生成和补图；MUST NOT 将无效引用写入最终提示词或伪造缺失内容。用户锁定提示词 MUST NOT 被静默改写。
 
 #### Scenario: 修复缺失的功能任务
 - **WHEN** 初稿遗漏已确认核心功能的可见表现
@@ -3047,7 +3055,7 @@ Newly planned Creation Mode prompts SHALL express product appearance through one
 #### Scenario: 修复耗尽或用户约束冲突
 - **WHEN** 两轮后仍有关键问题，或图片需要修改但所有可用位置都被用户或平台锁定
 - **THEN** 系统明确展示优化建议，保留可用图片继续生成
-- **AND** 不无限重试、不静默替换锁定提示词，不把功能覆盖、相似疑点或版式建议当作整套失败条件；已确认重复任务按待调整规则单独处理
+- **AND** 不无限重试、不静默替换锁定提示词，不把功能覆盖、相似疑点或版式建议当作整套失败条件；相似项记录原因并保留有效图位
 
 #### Scenario: 已确认预览与历史补图
 - **WHEN** 用户提交修复后的冻结预览或补齐历史计划
@@ -3059,6 +3067,11 @@ Newly planned Creation Mode prompts SHALL express product appearance through one
 - **THEN** 系统只修复策略，向模型提供已确认事实和具体错误
 - **AND** 修复成功后保留原图片的最终提示词、数量和参考分配
 
+#### Scenario: 已通过的分镜仅需恢复主理由
+- **WHEN** 图片已通过审核，唯一需要修复的套级问题是主理由偏离明确赋予的分镜
+- **THEN** 系统 SHALL 直接恢复该分镜的购买理由和主要事实，保留独立的功能证明，省略仅绑定已分配给其他套的功能证明
+- **AND** 系统 SHALL 复核策略及既有图片，沿用剩余修复预算处理其它问题
+
 #### Scenario: 全部图片受约束但策略缺少购买理由
 - **WHEN** 策略缺少购买理由而合格图片被用户或平台锁定
 - **THEN** 系统允许只修复策略，不因没有可改写图片而直接失败
@@ -3068,6 +3081,10 @@ Newly planned Creation Mode prompts SHALL express product appearance through one
 - **WHEN** 策略修复继续引用未知事实或试图返回已确认图片
 - **THEN** 系统拒绝该次修复并在共享预算内重试
 - **AND** 两轮后策略仍无效时不采用该元数据，显示具体建议，其余通过事实与来源校验的图片仍可生成
+
+#### Scenario: 同时修复套级策略与图片
+- **WHEN** 同轮返回的图片通过原有校验，套级策略仍存在上一轮同一错误
+- **THEN** 系统 SHALL 保留合格图片和策略告警，剩余预算只修复仍有问题的内容
 
 #### Scenario: 单张功能表现无依据
 - **WHEN** 两轮后某张功能表现仍没有已确认功能依据，且该项不是平台必需项
@@ -3079,14 +3096,22 @@ Newly planned Creation Mode prompts SHALL express product appearance through one
 - **THEN** 系统保留可用计划并在预览展示不影响生成的优化建议
 - **AND** 用户可以直接生成，生成时复用该冻结计划而不再次触发整套审核
 
-对新规划中经实际操作、使用关系和取景确认的高置信重复任务，修复耗尽后 SHALL 保留任务及待调整状态，MUST NOT 自动发起其生成、重试或补图，MUST NOT 静默删除并宣称原张数全部可用。其余合格项 SHALL 可继续；界面、队列和冻结计划 SHALL 同步可生成及待调整数量。仅有语义相似疑点的普通建议仍 SHALL 为警告，不扩大为整套失败；手动锁定内容不被静默改写。
+新规划中的高置信重复任务 SHALL 记录原因，事实和来源有效的图片 SHALL 保留可生成状态。历史冻结计划沿用原快照。
 
 #### Scenario: 高置信重复在两轮后未解决
 
-- **WHEN** 新计划同操作和近似取景的重复图在最多两轮修复后仍相同
-- **THEN** 保留原任务和原因，标为待调整且不发该项图片请求
+- **WHEN** 新计划发现同操作和近似取景的重复图，或局部修复后的有效图片仍相似
+- **THEN** 保留原任务和原因，有效位置可生成与补图
 - **AND** 其他合格项可生成，实际可生成和待调整数量与冻结状态一致
 - **AND** 不无限修复，不覆盖锁定提示词
+
+#### Scenario: 同一操作占据分镜后的多个图位
+
+- **WHEN** 自由开场和之后的自动图使用同一有据操作，或之后的多个自动图重复同一操作
+- **THEN** 系统保留自由开场及最早的合格证据，将其后可编辑的高置信重复项加入现有局部修复，改用本套需要的其它有据动作、状态或空间关系
+- **AND** 手选图型、用户锁定项和平台硬约束优先，事实有效但仍相似时保留图位和具体提醒
+- **AND** 已确认每件配有各自控制器的自由开场可通过实物关系提供计数证据。来源逐件列出腕部屏幕和圆钮时也按该部件关系核对。后续 SHALL 避免重复计数文案，允许以不同的双件佩戴关系展示新证据
+- **AND** 两件各配控制器与可独立设档分别核对。独立设档或两件同时显示不同设定只有直接来源确认时才可作为专项证据
 
 ### Requirement: 视觉表达依据任务而非固定信息图配额
 
@@ -3113,12 +3138,12 @@ Newly planned Creation Mode prompts SHALL express product appearance through one
 - **THEN** 系统允许自主选择 commercial-cg 视觉形式，不强制每套张数，并要求无新增文案和有依据的空间效果
 - **AND** 纯外观 CG 不需要功能事实，也不自动视为核心功能覆盖；其他图型的文案仍自主安排
 
-新自动规划 SHALL 默认纯白商业棚景，独立重构来源支持的姿态、相机、商品组合和留白；参考图提供身份或材质依据，不提供必须照抄的完整画布。系统 MUST NOT 将复用源图布局并叠热流、描边或滤镜作为目标。商品身份、表面部件归属、完整可售单位和有来源的状态 SHALL 保持不变，不得为变化虚构未知表面或内部。用户显式提示词、背景选择及平台硬约束继续优先，历史内容不自动重写。
+新自动规划 SHALL 按商品用途选择商业棚景或真实环境，独立重构来源支持的姿态、相机、商品组合和留白；参考图提供身份或材质依据，不提供必须照抄的完整画布。系统 MUST NOT 将复用源图布局并叠热流、描边或滤镜作为目标。商品身份、表面部件归属、完整可售单位和有来源的状态 SHALL 保持不变，不得为变化虚构未知表面或内部。用户显式提示词、背景选择及平台硬约束继续优先，历史内容不自动重写。
 
 #### Scenario: 平铺手套参考用于商业 CG
 
 - **WHEN** 新规划用并排平铺的一双手套作为主体
-- **THEN** 指令要求纯白背景和来源支持的独立组合、姿态或相机构图
+- **THEN** 指令要求与商品用途匹配的背景和来源支持的独立组合、姿态或相机构图
 - **AND** 有据热流与真实材质建立空间作用，不直接覆盖原参考画布
 - **AND** 保留完整一双和正确掌背部件归属
 
@@ -3126,20 +3151,26 @@ Newly planned Creation Mode prompts SHALL express product appearance through one
 
 系统 SHALL 保留 effect-comparison / comparison-proof 与“功能效果渲染图”，围绕一个完整商品呈现有依据的主要功能与买家收益。功能效果 SHALL 通过符合商品的流动、前后遮挡、纵深及合理局部光照表现空间关系，SHALL NOT 仅依靠平面箭头、装饰描边或暖色背景。系统 SHALL 保持参考支持的主体结构、材质、颜色、视角和可见数字，不补造内部元件、作用范围或参数。
 
+新自动功能效果图 SHALL 采用与商品用途对应的背景，按独立功能任务重构来源支持的动作、状态、视角和空间作用。受结构化分镜指导且未受图型、锁定或平台硬要求限制的营销辅助图 MAY 使用逐图规划的背景与光照。白底功能辅助图 MAY 有基于事实的概念效果，MUST NOT 被标为严格商品主图或已满足 Amazon 主图政策。
+
 #### Scenario: 功能与材质任务独立
 
 - **WHEN** 同套图包含商业 CG 与功能效果渲染
 - **THEN** 功能图继续以有据的作用、流动或结果为主要证据，CG 图以无字商业视觉表达材质、体积与有依据的功能感受
 - **AND** 两者不能只替换背景、标题或重复同一购买信息
 
-新自动功能效果图 SHALL 默认纯白背景，按独立功能任务重构来源支持的动作、状态、视角和空间作用。功能图与商业 CG 同时出现时 SHALL 有不同证据职责和画面任务，SHALL NOT 仅换背景或标题。白底功能辅助图 MAY 有基于事实的概念效果，但 MUST NOT 因此被标为严格商品主图或已满足 Amazon 主图政策。
+#### Scenario: 功能效果图与严格商品图共存
 
-#### Scenario: 白底功能效果与严格商品图共存
-
-- **WHEN** 同套图规划白底商品展示和加热效果辅助图
+- **WHEN** 同套图规划严格白底商品展示和采用对应商品背景的加热效果辅助图
 - **THEN** 前者仅展示实际商品，无新增文案、概念热流和额外道具
-- **AND** 后者用白底独立功能画面表达有据暖感，不复用商品图姿态只叠效果
+- **AND** 后者用独立功能画面表达有据暖感，不复用商品图姿态只叠效果
 - **AND** 不将带效果辅助图声明为平台合规主图
+
+#### Scenario: 白底商品主图与分镜功能辅助图共存
+
+- **WHEN** 套图分镜给自由编辑的功能辅助图指定了环境和用光
+- **THEN** 辅助图的实际渲染提示词执行本图环境和用光，完整展示有依据的功能表现，不复用商品图姿态只叠效果
+- **AND** 严格白底主图仅展示实际商品，无新增文案、概念热流和额外道具
 
 ### Requirement: 商业 CG 采用无字且有依据的效果渲染
 
@@ -3523,7 +3554,7 @@ AI 营销模式修改目标语言、比例、分辨率或 SKU 开关 SHALL 使�
 
 ### Requirement: 逐图参考依据最小必要视觉信息分配
 
-系统 SHALL 对每张新规划图明确需要从图片读取的身份、细节、视角、状态或款式信息。主体图已覆盖需求时 SHALL 停止追加；只有额外图片带来不可替代的未覆盖信息时才加入。角色匹配、事实溯源、模型填入编号、文件较小或预算有余量 SHALL NOT 单独构成追加理由。完整来源 SHALL 继续可追溯，不得因精简附件改变数值、单位、条件、部件归属或款式绑定。
+自动信息融合功能渲染 SHALL 使用全部上传原图。其它新规划图 SHALL 明确需要从图片读取的身份、细节、视角、状态或款式信息。主体图已覆盖需求时 SHALL 停止追加；只有额外图片带来不可替代的未覆盖信息时才加入。角色匹配、事实溯源、模型填入编号、文件较小或预算有余量 SHALL NOT 单独构成其它图位的追加理由。完整来源 SHALL 继续可追溯，不得因精简附件改变数值、单位、条件、部件归属或款式绑定。
 
 #### Scenario: 简单白底存在多张说明卡
 
@@ -3545,13 +3576,13 @@ AI 营销模式修改目标语言、比例、分辨率或 SKU 开关 SHALL 使�
 
 #### Scenario: 同一事实有多个替代来源
 
-- **WHEN** 已确认参数在多张信息卡重复出现，或多张图提供同一可见部件证据
+- **WHEN** 融合图以外的任务引用多张信息卡中重复出现的已确认参数，或多张图提供同一可见部件证据
 - **THEN** 事实保留全部可信溯源，但当前视觉需求选择最小充分来源集合
 - **AND** 参数作为文字时完整保留数值及条件，不强制附加所有信息卡
 
 #### Scenario: 文件名不足以判断重复
 
-- **WHEN** 两张不同内容图同名，或同一内容图以不同名上传
+- **WHEN** 融合图以外的任务遇到两张不同内容图同名，或同一内容图以不同名上传
 - **THEN** 前者继续按稳定原始身份区分，后者不因改名重复附加
 - **AND** 不丢失唯一视面、款式或状态证据
 
@@ -3573,11 +3604,11 @@ AI 营销模式修改目标语言、比例、分辨率或 SKU 开关 SHALL 使�
 
 ### Requirement: 严格白底商品展示不混入概念功能效果
 
-新规划的 clean-catalog-main SHALL 要求纯白背景、真实完整可售商品和来源支持的外观。系统 SHALL 禁止新增画布文案、图标、参数卡、概念光效、热流和非售卖道具，仅保留商品实体标记。该约束 SHALL 区别于白底 CG 和白底功能辅助图。白底设计或提示词校验 SHALL NOT 被报告为真实图片像素验收或 Amazon 审核通过。
+平台硬约束指定的 clean-catalog-main SHALL 要求纯白背景、真实完整可售商品和来源支持的外观。系统 SHALL 禁止新增画布文案、图标、参数卡、概念光效、热流和非售卖道具，仅保留商品实体标记。该约束 SHALL 区别于允许自行选择背景的 CG 和功能辅助图。白底设计或提示词校验 SHALL NOT 被报告为真实图片像素验收或 Amazon 审核通过。
 
-#### Scenario: 主图与带热流白底辅助图
+#### Scenario: 严格商品主图与热流辅助图
 
-- **WHEN** 同时规划严格白底商品展示和热流白底辅助图
+- **WHEN** 同时规划严格白底商品展示和热流辅助图
 - **THEN** 商品展示无热流或营销装饰，功能辅助图保留独立有据效果
 - **AND** 不将二者混称为已满足平台主图要求
 
@@ -3604,16 +3635,16 @@ AI 营销模式修改目标语言、比例、分辨率或 SKU 开关 SHALL 使�
 - **THEN** 可以按 batchId、setId、requestId、attempt 和阶段定位排队、执行、冷却及最终结果
 - **AND** 诊断不包含完整提示词、密钥或不必要的私有请求数据
 
-### Requirement: SKU 功能效果白底渲染规则
+### Requirement: SKU 功能渲染规则
 
-系统 SHALL 在 SKU 生成规则中提供 white-effect-render /“SKU 渲染效果白底图”，且 SHALL 保留原有默认值和其他规则。该规则 SHALL 使用纯白 RGB 255/255/255 背景，以完整、匹配的可售商品主体表现有依据的功能效果，保持外观、原有印字和数量。局部效果及自然接触阴影 SHALL 保持白底纯净，MUST NOT 改为场景、渐变或被效果染色的背景。该规则 MUST NOT 添加色名标签、清单、尺寸标注、营销文字或非包含道具。
+系统 SHALL 在 SKU 生成规则中提供 与旧 white-effect-render 标识兼容的“SKU 功能渲染图”，且 SHALL 保留原有默认值和其他规则。该规则 SHALL 使用与当前 SKU 用途匹配的背景，以完整、匹配的可售商品主体表现有依据的功能效果，保持外观、原有印字和数量。局部效果 SHALL 保持在商品附近，背景采用贴合用途的材质、环境和自然接触阴影。该规则 MUST NOT 添加色名标签、清单、尺寸标注、营销文字或非包含道具。
 
-#### Scenario: 用户选择功能效果白底 SKU
+#### Scenario: 用户选择 SKU 功能渲染
 
-- **WHEN** 用户选择“SKU 渲染效果白底图”并规划包含 SKU 的套图
+- **WHEN** 用户选择“SKU 功能渲染图”并规划包含 SKU 的套图
 - **THEN** 计划保留 white-effect-render 和中文标签
-- **AND** SKU 提示词要求纯净白底、完整匹配主体及局部有依据的功能效果
-- **AND** 视觉风格不会将白底替换为场景背景
+- **AND** SKU 提示词要求与 SKU 用途匹配的背景、完整匹配主体及局部有依据的功能效果
+- **AND** 背景须适配 SKU 并保持效果局限于商品附近
 - **AND** 普通营销轮播及其他 SKU 规则保持现有行为
 
 #### Scenario: 商品缺少功能效果依据
@@ -3626,22 +3657,22 @@ AI 营销模式修改目标语言、比例、分辨率或 SKU 开关 SHALL 使�
 
 - **WHEN** 使用新规则的套图经过预览、冻结提交、队列、记录恢复或补图
 - **THEN** 现有 skuGenerationRule 字段保留 white-effect-render
-- **AND** 对应 SKU 的白底功能渲染要求不会降级为默认色名规则
+- **AND** 对应 SKU 的功能渲染要求不会降级为默认色名规则
 
 ### Requirement: 近似画面备选不超过两张
 
-系统 SHALL 在新营销规划和已有局部修复中，对近似静态商品姿态与尺寸规格版式遵守两张备选上限，不得随请求张数增加重复预算。同一商品姿态或近似尺寸版式 SHALL 按实际画面任务审核，MUST NOT 因更换图型名称、标题或同义文案认定为独立任务。场景图 SHALL 围绕产品真实用途分配不同生活任务，同一核心操作场景 MUST 只出现一次；换机位、景别、背景、人物、标题、卖点或操作组名称 MUST NOT 被视为新场景。不同实际操作 SHALL 可以共享商品事实、环境和摄影版式，不受静物的两张备选配额限制。高置信重复项 SHALL 进入最多两轮局部修复；修复后仍重复 SHALL 保留待调整且禁止生成和补图。系统 SHALL 优先保留用户锁定及平台必需项，不静默改写其提示词。
+系统 SHALL 在新营销规划和已有局部修复中，对近似静态商品姿态与尺寸规格版式遵守两张备选上限，不得随请求张数增加重复预算。同一商品姿态或近似尺寸版式 SHALL 按实际画面任务审核，MUST NOT 因更换图型名称、标题或同义文案认定为独立任务。场景图 SHALL 围绕产品真实用途分配不同生活任务，同一核心操作场景 MUST 只出现一次；换机位、景别、背景、人物、标题、卖点或操作组名称 MUST NOT 被视为新场景。不同实际操作 SHALL 可以共享商品事实、环境和摄影版式，不受静物的两张备选配额限制。高置信重复项 SHALL 附带本地提醒，用户可直接验收成图。系统 SHALL 优先保留用户锁定及平台必需项，不静默改写其提示词。
 
 #### Scenario: 尺寸和规格图重复占用套图
 
 - **WHEN** 四张任务分别叫尺寸对照、选码、尺寸规格和长宽标注，却展示相同商品关系和近似版式
-- **THEN** 同一组最多保留两张近似备选，其余只局部改为有依据的独立操作、细节或证据表达
-- **AND** 两轮后仍重复的任务保留原位置和原因，可生成与待调整数量一致
+- **THEN** 以两张为提醒阈值，标记其余近似版式，保留全部有效位置
+- **AND** 相似本身不会占用修复请求或改变可生成数量
 
 #### Scenario: 同义场景描述不能绕过去重
 
 - **WHEN** 两项分别描述握电动车车把特写和握摩托车车把全景，或为相同操作自填不同操作组
-- **THEN** 系统识别同一核心操作场景，只保留一次并局部修复重复项
+- **THEN** 系统识别同一核心操作场景，标出重复项，原图位继续生成
 - **AND** 修改标题、背景或镜头不能解除重复问题
 
 #### Scenario: 共用事实但展示不同部件
@@ -3653,8 +3684,8 @@ AI 营销模式修改目标语言、比例、分辨率或 SKU 开关 SHALL 使�
 
 - **WHEN** 四张骑行场景共用握车把动作，分别采用俯拍近景、侧面全景、正面中景和过肩近景
 - **THEN** 本地分配只使用一次握车把操作，AI 营销审核将其余三项标为高置信重复
-- **AND** 仅重复项进入局部修复，改为与产品相关的其他实际用途
-- **AND** 修复后仍重复的项保留待调整，禁止生成或补图
+- **AND** 在规划指令中优先要求不同实际用途，相似仅记录提醒
+- **AND** 发现相似的有效项继续生成，补图沿用冻结状态
 
 #### Scenario: 不同生活任务可以共享商品事实和环境
 
@@ -3679,19 +3710,19 @@ AI 营销模式修改目标语言、比例、分辨率或 SKU 开关 SHALL 使�
 
 ### Requirement: 提示词阶段校验实际画面指令
 
-系统 SHALL 在首次文字规划中完成每图具体场景、动作、使用关系及镜头的差异化，并在调用图片生成前审核实际提示词，MUST NOT 仅依靠标题或分工摘要区分图片。系统 SHALL 识别仅序号、标点排版或明确画布文案不同的相同画面指令，复用最多两轮局部文字修复；仍重复的项 SHALL 保留待调整且禁止生成。正常方案 SHALL 保持一次规划，不新增模型审核请求或先生成图片用于查重。商品事实、数值及合理场景发散 SHALL 保持既有规则，旧冻结计划与用户锁定提示词 SHALL 保持原样。
+系统 SHALL 在首次文字规划中完成每图具体场景、动作、使用关系及镜头的差异化，并在调用图片生成前审核实际提示词，MUST NOT 仅依靠标题或分工摘要区分图片。系统 SHALL 识别仅序号、标点排版或明确画布文案不同的相同画面指令，在本地记录问题。实际画面相似的有效任务 SHALL 继续生成。正常方案 SHALL 保持一次规划，不新增模型审核请求或先生成图片用于查重。商品事实、数值及合理场景发散 SHALL 保持既有规则，旧冻结计划与用户锁定提示词 SHALL 保持原样。
 
 #### Scenario: 分工不同但实际提示词重复
 
 - **WHEN** 两项分工声称不同动作和镜头，但实际提示词只改变图片序号和画布标题
 - **THEN** 在返回可生成方案前发现实际画面指令重复
-- **AND** 仅对重复项局部重写，并提供发生冲突的已通过画面指令作为必要对照
+- **AND** 记录重复来源，保留每个事实有效的图位
 - **AND** 已通过项保持不变，不调用图片模型或发送整套提示词进行额外审核
 
 #### Scenario: 修复后仍重复
 
-- **WHEN** 两轮文字修复后实际画面指令仍重复
-- **THEN** 该项在生图前进入待调整状态，冻结提交和补图均不能绕过
+- **WHEN** 历史冻结计划已含重复拦截，或新规划完成后仍存在相似画面
+- **THEN** 旧计划遵循原冻结状态；新计划标出相似，正常提交生图和补图
 
 #### Scenario: 实际提示词经过编辑
 
@@ -3772,7 +3803,7 @@ AI 营销模式修改目标语言、比例、分辨率或 SKU 开关 SHALL 使�
 #### Scenario: AI 营销将场景标成产品摄影
 
 - **WHEN** AI 营销为场景或真人演示图返回 product-photograph，描述已使用的同一核心操作
-- **THEN** 与 use-scene 一样识别为重复，局部修复后仍重复则禁止生成和补图
+- **THEN** 与 use-scene 一样识别为重复，以提醒交付有效图位
 - **AND** 有效场景摄影包含产品主体、物理可行互动及不虚构能力的场景约束
 
 #### Scenario: 非 AI 营销没有参考分析
@@ -3819,7 +3850,7 @@ AI 营销模式修改目标语言、比例、分辨率或 SKU 开关 SHALL 使�
 #### Scenario: 内置识别之外的同义操作
 
 - **WHEN** 两张场景图分别以不同措辞描述同一钥匙开门操作并提供相同开放操作组
-- **THEN** 第二张进入重复任务局部修复，仍重复时禁止生成
+- **THEN** 标出第二张的重复操作，不触发文字修复或阻止生成
 - **AND** 不同真实操作可使用任意新的分组，不因不在内置列表中被拒绝
 
 #### Scenario: 普通首图与场景图共享候选
@@ -3854,6 +3885,55 @@ AI 营销模式修改目标语言、比例、分辨率或 SKU 开关 SHALL 使�
 - **THEN** 方向输入框不可修改，重试、继续及套图入队使用启动时的快照
 - **AND** 本轮完成或停止收尾后输入重新可编辑，新一轮按新输入创建快照
 
+### Requirement: 批量 AI 营销提示词按每套图片数量规划图型
+
+系统 SHALL 在“很多套 AI 提示词”配置中提供“每套图片数量”输入，允许 0 或 6 到 20。未启动或上一轮已结束时，批量图片数量 SHALL 与页面顶部套图数量共用一个设置，任一处提交修改后另一处与批量预估 SHALL 同步更新。批量开始时 SHALL 将该值保存为本轮 `requestedImageCount`，并同步写入营销规划请求的 `imageCount` 与 `platformSetOverrides.imageCount`。运行、暂停、继续和重试期间 SHALL 使用本轮快照，输入不可编辑。普通单套入口 SHALL 继续使用页面顶部套图数量。
+
+#### Scenario: 启动前双向同步数量
+
+- **WHEN** 批量面板已开启且没有正在启动、运行或等待继续的批次，用户修改顶部套图数量
+- **THEN** 批量图片数量和预计营销图片数量使用修改后的值
+- **AND** 用户在批量面板提交图片数量修改时，顶部套图数量也使用同一个值
+
+#### Scenario: 设置批量每套图片数量
+
+- **WHEN** 用户将每套图片数量设为 10，并以方案数量 2、每个方案生成套数 1 开始批量生成
+- **THEN** 每次独立营销规划请求的 `task_count` 为 10
+- **AND** 有效图位齐全时，每个套图队列任务包含 10 张营销图片
+- **AND** 预计营销图片数量显示为 20 张
+
+#### Scenario: 每张图片对应一个图型任务
+
+- **WHEN** 批量规划收到每套图片数量为 10 的请求
+- **THEN** 系统请求模型规划 10 条 `items`
+- **AND** 每条 `items` 只代表一张图片并包含一个合法 `image_type`
+- **AND** 系统按商品事实和平台约束分配对应图型，不把一条 item 展开成多张图片
+
+#### Scenario: 部分营销图位可用时按实际数量入队
+
+- **WHEN** 批量规划有至少一条有效营销图位、满足必需和锁定图位要求，有效数量少于 `requestedImageCount`
+- **THEN** 该套按实际有效数量入队，冻结并复用所保留的营销提示词，展示实际数量和缺项原因
+- **AND** 用户设置和其余方案的规划目标继续使用 `requestedImageCount`
+
+#### Scenario: 批量营销无可用图位时报告失败
+
+- **WHEN** 批量规划收到可解析的 items 数组，最多两轮局修后仍无有效轮播图位
+- **THEN** 系统显示零条可用及缺项或校验原因
+- **AND** 该套不改用普通平台方案、不入队且不发出生图请求，同批其他方案继续独立处理
+
+#### Scenario: 批量运行期间锁定数量
+
+- **WHEN** 批量正在启动、运行或暂停等待继续
+- **THEN** 每套图片数量输入框不可编辑
+- **AND** 预计数量、继续、重试和套图入队都使用启动时的 `requestedImageCount`
+- **AND** 修改顶部套图数量不得改写本轮快照；本轮完成或停止收尾后批量输入恢复可编辑，并显示当前套图数量
+
+#### Scenario: 历史和单套流程保持兼容
+
+- **WHEN** 用户使用普通单套入口、提交历史冻结计划或查看已入队任务
+- **THEN** 系统继续沿用原有套图数量和冻结结果
+- **AND** 新的批量图片数量字段不会改写既有记录
+
 ### Requirement: 每套营销图独立随机视觉 Agent
 系统 SHALL 内置至少 50 位有具体品类观察、买家动机、场景、构图、配色、光线和版式规则的视觉营销 Agent，并将本套人设传入文本规划、局部修复与实际生图提示词，保存到冻结计划和记录。专长不得制造商品事实，不得覆盖用户锁定提示词、平台硬要求、实物颜色结构或禁字规则。
 
@@ -3884,25 +3964,25 @@ AI 营销模式修改目标语言、比例、分辨率或 SKU 开关 SHALL 使�
 
 ### Requirement: 套图差异化覆盖实际提示词与镜头节奏
 
-系统 SHALL 在现有营销规划审核中识别同一实际操作且高度近似的实际提示词，不能只因分工摘要不同就放行；对数字、真实交互和不同部件保持保守判断。同功能、同景别、同悬浮姿态且效果描述近似的首图、功能渲染与商业 CG SHALL 共用既有两张近似画面备选上限。五张及以上自动场景任务中，同一可识别景别超过场景数一半（向上取整）时，超出项 SHALL 进入现有最多两轮局部文字修复；此类镜头集中 SHALL 仅为构图警告，MUST NOT 将真实不同用途判重或禁止生成。用户选定图型、锁定提示词及平台硬要求 SHALL 优先，已通过项及历史冻结提示词 SHALL 保留原样。正常通过的规划 SHALL 不增加额外模型请求。
+系统 SHALL 在现有营销规划审核中识别同一实际操作且高度近似的实际提示词，不能只因分工摘要不同就放行；对数字、真实交互和不同部件保持保守判断。同功能、同景别、同悬浮姿态且效果描述近似的首图、功能渲染与商业 CG SHALL 共用既有两张近似画面备选上限。五张及以上自动场景任务中，同一可识别景别超过场景数一半（向上取整）时，超出项 SHALL 仅记录构图警告，MUST NOT 将真实不同用途判重或禁止生成。用户选定图型、锁定提示词及平台硬要求 SHALL 优先，已通过项及历史冻结提示词 SHALL 保留原样。正常通过的规划 SHALL 不增加额外模型请求。
 
 #### Scenario: 场景分工不同但实际提示词只改修饰词
 
 - **WHEN** 两项摘要宣称不同操作，实际提示词仍为同一动作且高度近似，仅改变修饰词或画布文案
-- **THEN** 系统对实际重复项局部修复，并在两轮后仍重复时沿用待调整和禁止生成规则
+- **THEN** 系统记录实际重复项，仅作为本地提醒
 - **AND** 共同商品描述、不同交互或真实数字差异不单独触发此项高置信判断
 
 #### Scenario: 场景各有用途但整套景别集中
 
 - **WHEN** 至少五张自动场景任务超过半数（向上取整）使用相同可识别景别
-- **THEN** 仅超出项进入局部修复，按实际任务调整人物、商品、环境及拍摄距离
-- **AND** 两轮后仍集中时保留构图警告和有效场景，不自动丢图
+- **THEN** 仅超出项记录构图建议，首轮规划统筹人物、商品、环境及拍摄距离
+- **AND** 保留构图警告及所有有效场景
 - **AND** 手动图型、用户锁定与平台方向优先，不强制循环固定镜头模板
 
 #### Scenario: 不同图型重复悬浮商品功能效果
 
 - **WHEN** 三张以上首图、功能图或商业 CG 展示同一有据功能、悬浮姿态、近似效果和相同景别
-- **THEN** 系统将超出两张近似备选的图片局部改为有据的新画面，不能靠更换图型或标题绕过
+- **THEN** 系统标记超出两张近似备选的图片并保留有效图位，不能靠更换图型或标题绕过
 - **AND** 不同有据效果或不同实际视觉证据不只因商品悬浮而共用此组
 
 #### Scenario: 通用风格不覆盖逐图镜头
@@ -3916,3 +3996,486 @@ AI 营销模式修改目标语言、比例、分辨率或 SKU 开关 SHALL 使�
 - **WHEN** 场景动作附有控制器可见、保留标识或不操作手机等描述
 - **THEN** 动作身份依据实际肯定操作与开放操作组，不将上述外观或否定内容误当重复用途
 - **AND** 实际握车把、手机操作和调温动作仍按既有唯一性规则审核
+
+### Requirement: 营销对照图以可见差异表达反差
+
+系统 SHALL 在 AI 营销规划中要求对照图以有依据的视觉状态差异为主，而不是依赖标签或装饰光效。当用户要求强反差或夸张对比时，系统 SHALL 要求逐图将对照各方的具体画面与至少两种相互配合的视觉差异写入最终生图提示词，使差别不依赖文字且在缩略图尺度可辨。同套对照图 SHALL 围绕各自的比较任务选择手法，不重复套用同一构图和效果。视觉夸张 SHALL NOT 改变商品外观、虚构性能或覆盖图型、平台和锁定提示词约束。
+
+#### Scenario: 强反差方向落实到生图提示词
+
+- **WHEN** 用户要求对比图有很夸张的对比效果，且新规划的图型允许对照
+- **THEN** 规划指令要求逐图写出两侧或各档的实际状态，以及明暗、冷暖、动作或可见效果等至少两种视觉差异
+- **AND** 不能只改标题、标签、数字或叠加相似光效
+
+#### Scenario: 保留图型和证据边界
+
+- **WHEN** 强反差方向与白底主图或单主体功能渲染约束同时存在
+- **THEN** 不把这些图型改成分屏；仅在图型允许范围内增强可见效果
+- **AND** 场景及光效仍是视觉示意，不能作为未获支持的性能或竞品缺陷证据
+
+### Requirement: 批量营销自主发散并审核关键画面
+
+批量营销 SHALL 由 AI 为各套独立策划购买理由、开场构图和关键商品证据。系统 SHALL 在同一会话与同商品的近期规划中以短摘要筛选少量候选套图，核对主购买理由、标志开场及已分配的功能渲染图。主购买理由审核 SHALL 优先读取分镜指定的标志画面。高置信重复 SHALL 在现有局部修复预算内重写可编辑的相关画面。用户 SHALL 能直接启动批量生成并在套图记录验收。
+
+#### Scenario: 双槽位独立提交
+
+- **WHEN** 两个批量规划槽位同时执行，某套先完成且通过校验
+- **THEN** 该套 SHALL 直接入队，无需等待其它套规划完成或用户确认
+- **AND** 之后完成的套图 SHALL 在最终审核中对照该套已通过的短摘要，同一套重试或暂停续跑 SHALL 使用原变化种子并避免与自身对照
+
+#### Scenario: 实际画面相似且旧素材可能带入原场景
+
+- **WHEN** 当前套的可编辑关键图复用同批其它套的实际画面、核心操作与构图
+- **THEN** 系统 SHALL 依据已有提示词、构图与附件在有界修复中尝试改写。修复后仍相似的有效画面 SHALL 带着具体提醒入队
+- **AND** 自由创作图 SHALL 避免选用只作事实来源的旧营销整图，保留主体、锁定内容和有依据的必要实物证据
+- **AND** 仅有相似提醒的图片 SHALL 计入有效数量，真实缺项按实际有效数量入队规则处理
+
+#### Scenario: 两套用近似部件微距回应同一购买问题
+
+- **WHEN** 两个分镜各以同一组主理由事实支撑策略，指定的标志画面使用近似构图的部件微距
+- **THEN** 系统 SHALL 将高置信重复的标志画面和策略一起加入现有局部修复，以不同的有效购买问题与画面重写
+
+#### Scenario: 两套购买问题不同但部件微距开场相似
+
+- **WHEN** 两套的主购买问题不同，但标志画面的取景、动作和事实证据表明两套均近摄同一个部件
+- **THEN** 系统 SHALL 保留两套各自的主购买理由，在既有局部修复预算内为可编辑的标志画面重排主体关系、取景或呈现方式
+- **AND** 同一部件裁切按实际画面比较，商品摄影和细节微距的分类不影响判断。浅底单手露指腕背照按固定构图及可见动作比较，仅写先弯后直的静态单帧不构成独立构图
+- **AND** 两张自动开场引用同一按钮证据，并紧框手指接近或按压该按钮时，微距图与使用图 SHALL 按画面的实际动作和取景比较
+- **AND** 单件静置手背的完整摄影与同时纳入食指和腕部的近景 SHALL 按相同的主体关系比较。只裁取腕口、改变实物动作或明显改变摆放方向时，可作为独立画面
+- **AND** 同一单件静置手背从腕部至手指均入镜时，规格文字和功能光效 SHALL 不作为主体摆法已变化的依据
+- **AND** 两张开场均为一件佩戴、另一件静置同框时，地点、文案和光色变化 SHALL 不作为主体关系已变化的依据。只拍使用件时按其实物动作和取景判断
+- **AND** 两张自动开场均紧裁同一单件商品的静置腕口、其余部位出框时，主体构图 SHALL 进入同一重复审核。不同的画布文案仍按各自购买理由保留
+
+#### Scenario: 自动规格开场参与跨套比较
+
+- **WHEN** 自动分镜将可编辑的 `spec-table` 或 `dimension-fit` 图位指定为标志开场，且该图位并非用户手选或锁定
+- **THEN** 跨套画面审核 SHALL 将该图位纳入标志开场比较，即使其图型通常不参与通用关键图抽样
+- **AND** 两张自动开场完整呈现两件静态商品同面朝镜头并排时，附加标线、文字或热效不构成主体构图差异。明确的前后、高低错落、不同视面和局部取景继续按实际构图比较
+- **AND** 不同图型的静态成对商品若仍采用相同朝向和主体摆放，SHALL 在既有修复预算内尝试改写构图；保留本套购买理由、图型、已分配事实和商品身份
+- **AND** 尺寸事实支撑的自动款式对照开场 SHALL 采用相同的主体摆放判断。即使图中没有尺寸文字，也要核对浅色背景上的同面平铺是否重复白底识别图
+
+#### Scenario: 同一尺寸表的规格选项占用多个方案
+
+- **WHEN** 两套自动分镜用各自的尺码页开场，并将同一参考尺寸表内的不同规格值或等价的规格组合用作选码理由
+- **THEN** 系统 SHALL 将后完成套图的购买理由及可编辑开场加入既有局部修复，改用不同的有据购买问题
+- **AND** 等价规格组按来源、款式名称与长宽数值核对，不依赖模型生成的事实编号或排版
+- **AND** 用户指定的尺码图、锁定项和平台硬要求保留优先级
+
+#### Scenario: 同一档位选择采用不同图型
+
+- **WHEN** 两个自动分镜引用同一已确认档位事实，且各套自由图明确对照整组档位或在开场演示组内两个已知档位之间的切换
+- **THEN** 系统 SHALL 按同一购买决策处理，使用现有预算修复后一套的购买理由和关联重复图
+- **AND** 自然入镜的单个实体读数、手选图型、锁定项和平台硬要求保留
+
+#### Scenario: 同一操作附带外观或共通功能证据
+
+- **WHEN** 两个自由开场展示同类手机操作，核心决策引用相同的事实，其中一套另外引用商品默认外观或每套都要表现的共通功能
+- **THEN** 系统 SHALL 将重复的购买理由和关键图送入既有局部修复
+
+#### Scenario: 成对商品重复核验每件的控制器
+
+- **WHEN** 两个自由开场都以同一已确认事实回答成对商品的每件是否各有控制器
+- **THEN** 系统 SHALL 按同一个购买问题处理，使用既有预算修复后一次策划，即使构图不同或其中一套还提到配对数量
+
+#### Scenario: 共通功能沿用同一主体摆法
+
+- **WHEN** 两套可编辑图绑定同一共通功能，实际提示词或分镜显示相同的主体摆法，例如单只同面平放、同向成对平放、一只静态佩戴加一只平放，或双手张开并朝镜头展示手背
+- **THEN** 系统 SHALL 在现有预算内尝试更改空间关系、操作状态或可见证明方式，并保留本套购买理由
+- **AND** 握持同类栏杆呈现同一部位的局部热效时，切换左右手或增添背景商品仍按同一共通功能画面对照
+
+#### Scenario: 自由图文案混入题外档位
+
+- **WHEN** 自由编排的开场或后续图新增文案列出一组已确认的完整档位，该组与本图分配的购买主线、功能或融合图关键信息均无关
+- **AND** 同一画面将每档写成独立标签时仍按完整数值组审核。实体屏显与新增标签按本套购买理由分别处理
+- **THEN** 系统 SHALL 在现有预算内局部修正文案，保留开场设计和实物屏幕原有的读数
+- **AND** 用户手选、锁定、指定方向及平台硬要求优先
+
+#### Scenario: 套图共享必要的商品信息
+
+- **WHEN** 各套共享商品事实、严格白底、规格、尺码、用户锁定内容或平台必需画面
+- **THEN** 系统 SHALL 保留这些要求，并以可自由创作画面的实际呈现判断差异
+- **AND** 对比范围 SHALL 限于同一会话、同商品条件的近期短摘要。每轮最多筛选四套候选。每套优先详细核对标志开场与三张功能渲染，最多四个图位，兼任开场的功能图只核对一次。缺少功能图位时，可按原规则在最多三个图位内核对其它关键图
+
+### Requirement: 批量营销规划复用经校验的商品分析
+
+批量生成多套时，系统 SHALL 优先采用已应用且有效的商品分析。否则，同一会话和批次下参考素材内容、分析输入及模型设置一致的套图 SHALL 共享一次成功分析。各套仍 SHALL 独立规划完整提示词，保留必要的商品事实、数字、条件、用户选定图型和锁定规则。
+
+#### Scenario: 两个并行槽位复用分析
+
+- **WHEN** 两个槽位接收相同的产品与参考素材且已有有效分析
+- **THEN** 每套 SHALL 只请求营销策略和逐图提示词，并使用已校验的资料及来源编号
+- **AND** 局部修复 SHALL 使用目标项、相关对照短摘要和已校验资料，无需重传商品参考图
+
+#### Scenario: 批次间隔离及失败恢复
+
+- **WHEN** 批次、会话、参考图内容、分析输入或模型配置发生变化，或当前共享分析请求失败或取消
+- **THEN** 系统 SHALL 按对应的输入使用独立分析或允许重新发起
+- **AND** 单个等待者取消 SHALL 不影响仍在使用该分析的其他槽位
+
+#### Scenario: 合法别名及历史计划
+
+- **WHEN** 上游返回含义明确的已知视觉形式或文字密度别名
+- **THEN** 系统 SHALL 归一到规范值后继续审核，未知值和无效事实仍按现有规则处理
+- **AND** 系统 SHALL 继续接受满足原提交契约的历史冻结提示词与附件
+
+### Requirement: 商品分析与营销策划共同创作分镜
+
+需要共享分析的新批次 SHALL 在已有分析请求中为前十套生成各自的有据起点，描述购买触发点、可见证据及构图明确的标志画面和后续证据顺序。同一购买决策的不同尺码、档位或其它取值 SHALL 在同套对照。共享功能的自由开场 SHALL 使用可辨的实物姿态、空间关系或操作方式。静态主题的自由开场 SHALL 采用与严格白底识别图可辨的构图。使用动作会遮住购买证据时，分镜 SHALL 先呈现无遮挡的证据，再展示实际操作。策划师 SHALL 在既有逐套请求中延展本套起点，按画面选择图型。真实商品结构、来源及平台硬要求继续优先。
+
+#### Scenario: 多套并行接写不同画面
+- **WHEN** 同一商品开始批量营销且需要分析
+- **THEN** 共享一次分析，每套仅接收自己的短分镜与事实，合格初稿每套只需一次规划，系统不新增筛选或交互请求
+- **AND** 规划与局部修复不广播其他分镜、候选场景或旧营销建议中的镜头脚本
+- **AND** 用户指定的主体保持固定。新上传的默认角色交由共享分析判断，优先使用独立展示完整可售商品的参考作为主主体
+
+#### Scenario: 新批次同时确认多项功能
+
+- **WHEN** 新批次的共享分析确认多个可证明的产品功能，并为各套提供分镜
+- **THEN** 共享分析 SHALL 为融合图提供排序第一的共通主功能事实。其它已确认事实可作为融合图的关键信息、独立功能图的可见证据或各套的主购买理由
+- **AND** 用户手选、锁定内容和平台硬要求 SHALL 优先执行
+
+#### Scenario: 主购买理由或标志画面偏离分镜
+- **WHEN** 本套具有有据的结构化起点，且存在可自由编辑的辅助图位
+- **THEN** 主购买理由及对应事实采用分配的起点，标志画面在该图位的最终生图提示词与事实引用中落实，偏离项沿用既有局部修复预算
+- **AND** 自由标志画面明确指定景别时，最终生图提示词 SHALL 使用该图的构图，不附加视觉 Agent 的通用构图。允许继续采用该 Agent 的配色、灯光与信息层级
+- **AND** 当该起点经证实与近期方案重复时，可同步替换主购买理由及标志画面，继续保留已通过的图片任务、功能证据和用户约束
+- **AND** 起点已确认重复且标志画面同时偏离时，局部修复 SHALL 使用新的购买理由和画面，不同时下发恢复旧标志画面的指令
+- **AND** 自动分镜主理由明确包含同一购买操作、标志画面已绑定该事实时，合并共通功能或将具体操作延后到后续图 SHALL 仍按同一购买决定核对
+- **AND** 成对商品的实收核验与左右朝向核验使用相同两件实物与相同部件事实，且均以静态配对关系为主要证据时，自动分镜 SHALL 合并该购买决定
+- **AND** 已有白底无字识别首图时，自动自由开场另用购买问题对应的画面。纯白无字静物、浅底同面并列或镜像平铺进入局部构图修复，无论浅底画面有无规格标签或短文案。自动尺码图以款式版式规划时也适用，保留购买理由、已确认数值和首图。独立部件特写和不同证据视面继续按实际画面判断
+- **AND** 成对商品的实物图显示每件各有控制器时，规划 SHALL 用该图说明件数和部件归属。独立调节须有单独的资料依据
+
+#### Scenario: 自由画面按实物朝向展示部件
+- **WHEN** 新自动分镜为自由画面安排遮挡或多个实物朝向
+- **THEN** 共享分析和策划 SHALL 将部件、标记及局部效果分别绑定到来源支持的可见面，后续图补充被遮挡的必要证据
+- **AND** 自由画面的最终生图提示词 SHALL 按规划机位、件数和视面执行，信息对照按其独立画面任务展示证据，功能渲染指令用于规划了功能渲染的自由图。已指定功能效果的形式、范围和强度时，附加渲染指令 SHALL 保留该效果处理。已有冻结计划、手选和锁定图按原约束执行
+- **AND** 自由功能辅图安排单件局部或单件完整视图时，仅使用主参考中对应的一件商品；参考中的可售包装件数不能替代本图计划件数
+- **AND** 自动局部图同时要求单件正向视面和同一件背向部件的可见读数时，局部修复 SHALL 保留该图的购买证据和可见视面。屏或控制外壳只要求在边缘出现时，同样按实际视面核对。有独立的背向画面或第二件朝向镜头时，可在对应实物上保留读数。同一来源分别记录部件归属和屏显时，两条事实联合核对
+- **AND** 多件实物均以同一正向视面入镜时，背向部件继续保持画外。含部件归属的实收事实可以作为视面约束的依据
+- **AND** 自动加热范围开场要求在单只掌面入镜时示意同一只的手背覆盖，局部修复 SHALL 调整可见面或安排独立视面，把标称效果放回有依据的部位，并保留本套购买理由
+- **AND** 自动自由图指定局部取景时，最终生图提示词 SHALL 优先执行取景边界，对画内实物按原参考保真，画外部件保持画外
+- **AND** 画面使用主参考未展示的操作状态时，策划 SHALL 指明实际显示该状态和活动部件去向的附件及对应区域。筛选 SHALL 保留明确分配的状态来源，同一事实的文字出处不足以替代该状态图
+- **AND** 混合用途的状态附件 SHALL 只传达本图需要的实物状态。生图采用当前图位自己的动作、道具、入镜件数和取景，事实溯源继续保留。若附件有手机交互而当前镜头未分配手机，最终生图提示词 SHALL 明确将手机及其屏幕排除
+- **AND** 视觉附件明确引用已确认事实，且附件编号确属该事实来源时，系统 SHALL 将该事实并入条目的事实绑定，并继续校验附件用途和必要性。无效编号、未知事实或不匹配的来源仍按原规则拒绝
+- **AND** 共享分析 SHALL 区分可见操作与可验证性能，并分别记录来源支持的开合状态。自动标志画面与已引用的操作状态直接冲突时，局部修复 SHALL 保留购买问题，以有据状态和动作替换标志画面及矛盾的后续指令
+- **AND** 裸指触屏主题的自动标志画面 SHALL 显示实际触点。微距、操作演示和场景中重复出现相同触点时，给该开场保留一次，其余图使用不同的有据动作或状态
+
+#### Scenario: 后续自由图沿同一购买问题展开
+
+- **GIVEN** 批次共享分析收到每套请求的营销图位数
+- **AND** 共享分镜 SHALL 提供最多四项相互补充的后续可见证据。逐套策划按三张功能图的分工与剩余图位选用，继续补齐其余自由图位，每步明确买家可新增核对的动作、状态或部件关系。手选、锁定和平台要求优先
+- **WHEN** 本套已有结构化分镜，标志画面后的自动场景呈现分镜外的功能而缺少本套购买理由或可见的核心功能证据，自动细节图明确展示未分配的规格数值，或自动尺码、参数页列入本套购买问题之外的功能或规格，且相关内容未分配给该图的功能渲染任务
+- **THEN** 系统 SHALL 使用已有局部修复预算将该图改为本套购买问题的后续证据或核心功能证明
+- **AND** 后续图因重复动作或偏离主购买问题被修复时，旧的后续画面指令不再随修复请求下发，保留本套购买理由及合格开场
+- **AND** 重复或题外证据的修复请求 SHALL 提供已经通过的画面动作、证据和效果摘要，供本次修复避免复述
+- **AND** 同一按钮的接近和按下画面 SHALL 按同一操作证据核对，局部修复改用另一项可见证据。明确否定按键的画面指令不计为操作证据
+- **AND** 由同一事实支持、以确认同一掌面纹理为主要购买理由的自动开场 SHALL 进入跨套购买理由查重，单件微距与双件陈列均适用。仅在来源说明中提到纹理的其他购买问题继续独立核对
+- **AND** 其他实物部件照常保真，策划的新增文案、计数与对照 SHALL 服务本套问题或共通功能证据
+- **AND** 自动后续特写以题外控制器或本批另一购买题的露指结构为主要证据、且未引用本套购买事实时，SHALL 进入已有局部修复。自然入镜的部件与显示照常保留
+- **AND** 自动后续规格页只引用题外规格时，SHALL 在同一次局部修复中列出全部题外事实并改为本套尚未呈现的相关动作、可见状态或部件关系，允许更换图型
+- **AND** 自动到手清单仅用于核对实收内容的购买问题，用户手选、锁定内容和平台硬要求优先
+- **AND** 标志画面已用同一组事实核对成对件数及各件控制器归属时，后续自动清单若只重申该证据且未增加有来源的包装或配件证据，SHALL 进入已有局部修复
+- **AND** 成对归属开场已用一戴一放的关系时，后续沿用同一关系核对相同部件或再次以归属为主要证据的自动图 SHALL 进入局部修复。真正展示不同佩戴状态或相反视面的画面可以保留自然可见的部件
+- **AND** 自动场景若借用与本套购买问题无关的露指手机操作，即使同时有核心功能画面，仍 SHALL 将无关操作送入局部修复
+- **AND** 规划和审核 SHALL 共用本批其它标志画面已明确使用的可辨物理动作。后续自动图复用同一捏取或握持动作时，交给现有局部修复，以本套购买问题选择新的动作、状态或部件关系。仅出现道具、不同接触方式及用户指定或锁定图位保留
+- **AND** 掌纹接触专题与其他开场共用握杆时，掌纹专题优先保留该接触。其他套的开场和依赖原握杆的后续动作 SHALL 同步修复。已有独立专题的掌纹和露指结构可以自然入镜，后续画面若以题外掌纹或裸指捏取为主要证据，SHALL 改用本套的新证据
+- **AND** 已分配露指取小物的购买题时，卡片捏取由该题展开。后续图只改变卡片捏取的景别或背景时，按同一操作证据核对
+- **AND** 自动后续图用同一组裸指捏取不同道具以说明同一事实时，SHALL 按同一个动作查重。提示明确要求手机留在画外时，保留实际规划的其它道具和构图
+- **AND** 当腕口拉链本身是另一套的主要购买问题时，拉链操作和主特写 SHALL 归该套，包含用闭合结构开场的分镜。自动开场和后续图均须核对分工，实物拉链及其静态开合状态仍可自然入镜
+- **AND** 来源只显示腕口拉片和相邻边缘时，拉链专题 SHALL 以这些外观证据规划。无依据的拉片行程、开口幅度和穿脱省力或无缝贴合的画面与文案进入局部修复
+- **AND** 当衣袖覆盖控制器是同批另一套的购买主题时，专门展示外套袖口与腕部叠放的自动画面 SHALL 由该套承担。其它主题保留自然出现的衣袖，并用该主题需要的实际部件或接触推进
+- **AND** 共享分镜和逐套策划 SHALL 将参数及适用范围分配给需要它的图位。融合图可用短文案汇集影响购买的参数，已由融合图说明的参数可在对应购买专题或独立功能图中作为相关证据出现
+- **AND** 同套自动图重复展示已确认容量、完整档位组或完整尺码对照，且未为对应购买专题或独立功能图提供独立证据时，重复的可编辑图 SHALL 进入已有局部修复预算。容量以开场的完整标注为准。完整档位和尺码对照依次保留标志画面、受保护图位或首次列齐的自动图。商品已有标记和真实读数继续保留
+- **AND** 自动购买题直接比较同源的已确认尺码时，可编辑标志画面 SHALL 同时列齐各码的已确认长宽，使用平面文字和可辨的样品关系。审核接受带源语言通用名的尺码事实，画布按目标语言显示。已由手选、锁定或平台必需图位完整交代时遵循该约束。后续用有依据的测量端点、其它视面或比例关系提供补充证据
+- **AND** 自动尺寸后续图明确指定局部裁切及无数值的测量端点时，最终提示词 SHALL 保留该裁切和指定的端点标线及标签，不补完整商品构图或额外数值
+- **AND** 自动自由图的主体保真 SHALL 按计划视面和画框约束可见部件、印字及状态。局部图按指定部位穿越画边，承托或关节弯曲构成主要证据时，最终提示词要求接触点或弯曲轮廓清楚可见
+- **AND** 任一图位已经以厂商资料交代温控芯片时，之后的自动图若以同一控制器的位置、可见性或单帧读数作为新增证据，SHALL 进入已有局部修复。保留该机位自然可见的实体控制器，并使用不同的有据状态补充套图
+- **AND** 编号档位分写为多个带温度单位的画布标签时 SHALL 按整组比较，行号和实体屏幕数字不计为画布温度值
+- **AND** 共通功能已有相同可见效果时，后续自动图的重复效果 SHALL 进入既有局部修复，保留已确定的功能证据。完整作用范围的画布文案与范围图解按同一证明核对。仅需说明现有标称或实物部件数量时，相关信息可放在融合图及对应的专题图。其他自由图可用无需新增文字的操作或状态补充证据。新增规格标签使用目标语言，标线对应实际被测量对象，商品原有印字继续保留
+- **AND** 共享分镜 SHALL 指定新增文案的信息和位置，由逐套策划与局部修复按目标语言及所选单位给出画布原文。含引号文案的分镜仍约束主体关系及引用事实，允许重写新增标签和通用尺码名称，商品实体原印字、型号与尺码代号保持原样
+- **AND** 买家仅需确认实体屏幕的位置或当前档位读数时，允许显示实体读数。自动画布另列完整档位对照 SHALL 进入既有局部修复
+- **AND** 自动开场已通过屏显和档位对照交代实体读数时，后续把同一读数当作主任务的自动图 SHALL 进入局部修复。一张独立操作图可展示开场未呈现的按键接触，作为商品外观的实体读数照常保留
+- **AND** 实体读数和完整档位对照安排在后续同一图时，亦视为已交代读数。仅有单帧来源时，松开或切换后保持同一显示的画面时序和新增文案 SHALL 进入局部修复，实际按键触点与来源支持的单帧读数照常保留
+- **AND** 自动套图已展示圆钮触点及完整档位对照时，之后以腕背模块位置、成对可见性或重复的按键操作文案为独立主要任务的画面 SHALL 交给同一局部修复。同批以温档或按键为主的分镜可承担圆钮触点，覆盖其它套仅在后续步骤提出的同类演示。后续实际使用状态里自然入镜的模块和读数继续保留
+- **AND** 其他购买主题的自动图明确以核对屏显为主要证据，或在画布另写题外读数时，SHALL 进入同一局部修复
+- **AND** 用户补充方向、手选图型、锁定内容和平台硬要求优先，既有冻结计划沿用实际保存的画面
+
+#### Scenario: 自由信息图使用文字规格资料
+
+- **WHEN** 自动分镜的规格或尺码信息图从说明海报获得已核实的参数，且该海报没有本图独立所需的商品部件、视面、状态或款式证据
+- **THEN** 规划 SHALL 保留参数、单位及溯源，生图不携带只用于核对文字的海报
+- **AND** 尺寸海报只提供数值和标线依据时，即使视觉需求将其标作款式，自动图也 SHALL 按参数来源处理。分镜指定一次测量构图，最终提示词按已选单位提供一组画布标签和每款一个测量样品，沿用独立可见的款式或状态证据
+- **AND** 尺码表包含商品缩略图时，规划 SHALL 在图像提示词中指定每码一件及总件数，并保留各样品与标签的对应关系。尺寸值本身不能作为穿着适配建议的来源
+- **AND** 自动版型对照引用尺码表中的商品拼图作为局部细节时，生图 SHALL 按分镜的件数与朝向使用主体附件，保留已核实的尺寸及溯源。必需的独立视面、实物状态或款式仍按对应视觉用途选择来源
+- **AND** 测量端点未由资料明确标出时，自动尺码图 SHALL 用平面标签给出已确认的尺寸数值，避免把数值定位到未经核实的局部
+- **AND** 自动尺码标签 SHALL 使用资料支持的尺码代号。资料只提供通用名称时使用目标语言译名，保留该样品对应的尺寸数值
+- **AND** 标志画面后的自动尺寸或规格图只呈现分镜明确分配给本图的测量标签。仅引用测量事实辅助选码或构图时，执行提示词 SHALL 保留事实归属，并省略未分配的数值、标线和尺寸表。用户手选和平台必需图型继续使用对应的单位与标签规则
+- **AND** 自动尺寸开场仅指定短标语、比例或测量道具时，执行提示词 SHALL 保留已分配的道具和文字，省略未分配的数值、标线和尺码代号。未分配的道具刻度不得可读
+- **AND** 新增规格以目标语言的画布文字、标注或表格呈现。容量卡使用留白处的平面文字，不把卡片画成电池符号、圆柱电池、电池包或单独配件。该规则同样适用于从功能事实获得的容量数值。只有来源明确支持的实体标签、部件或配件可作为画内物件
+- **AND** 已确认资料未注明标注容量是按单件还是按套时，自动规格文案 SHALL 将该限定与标称数值一同写入画布。可识别的容量文案缺失此限定时，使用现有预算修正文案并沿用合格的构图
+- **AND** 自动画面明确分配容量和计量口径时，生成提示 SHALL 保留同一排版区内的两行文案。普通图位的尺寸标线限制仍适用
+- **AND** 生图提示词 SHALL 将容量口径安排为数值下方的独立可读文字行，两行完整保留在画面内
+- **AND** 自动容量开场如果同时指定侧视和清楚显示腕背读数，SHALL 使用既有预算修正冲突，保留容量及口径说明，并选用有据的承托、局部或使用画面
+- **AND** 自动容量开场同时要求控制器对镜头和五指全部入镜时，SHALL 进入相同局修，以明确的画框边界隔开完整正视图。数值和口径可用同一区域内两行显示
+- **AND** 局修后仍存在高置信重复容量，且目标自动图的新增文案可独立分离、没有其它画布文字或功能示意时，SHALL 清除该文案并重新校验。继续按已有画面事实生成，保留实物读数和原印字
+
+#### Scenario: 规划渠道接收结构化请求但未强制响应格式
+- **WHEN** 逐套规划或局部修复使用共享分镜
+- **THEN** 请求正文说明成图图位与参考编号的区别、套级功能证明字段，以及额外视觉附件的对象格式和事实来源
+- **AND** 套级功能证明的每项 SHALL 引用至少一条与画面相符的已确认功能事实。仅支持外观或可见使用动作的事实可用于主购买理由与单图证据。本套无需额外功能证明时，该数组为空
+- **AND** 服务端继续核对每个附件与已确认事实的关系
+
+#### Scenario: 共享分析缺少可用的分镜
+- **WHEN** 本批共享分析缺少前十套中某套的有效分镜，且有可编排的辅助图位
+- **THEN** 优先从尚未分配的已确认事实中给该套分配起点，策划师据此确定购买理由、标志画面和后续证据，继续使用既有规划请求
+- **AND** 缺少直接互斥证据的宣传标题与实物状态差异单列供复核，保留有明确来源的外观和操作事实
+
+#### Scenario: 已应用的分析或较大批次
+- **WHEN** 用户已应用分析、套位超出共享分镜范围，或商品事实已分配完毕
+- **THEN** 复用经核实的商品和买家资料，自主续写，不补发模型请求，不循环复制同一短分镜
+
+#### Scenario: 以实物操作展示功能
+- **WHEN** 有据的实际操作或局部展示在最终提示词中具体呈现已确认功能的可见结果
+- **THEN** 自动规划可将其计为对应功能的证据。计入三张功能图时，还须满足对应的渲染和配文要求。仅有参数、名称或姿态不能代替功能画面
+- **AND** 自动分镜将实际操作标为 comparison-proof 时，SHALL 按可见结果、用途和已确认事实判断覆盖。明确指定的功能渲染图按对应图型要求校验
+
+#### Scenario: 主作用与辅助功能共同出现在来源中
+
+- **WHEN** 新批次自行共享分析且资料同时确认主要作用、可调档位、容量、调节方式或其它有据用途
+- **THEN** 共享分析 SHALL 用一条最直接的功能事实表示商品主要作用。若分析仍返回多项，规划和审核 SHALL 共用排序第一项
+- **AND** 其它事实继续按本套购买理由和用户方向选用。已应用的商品分析继续沿用其已有功能选择
+- **AND** 符合三张功能渲染条件的各套 SHALL 在融合图展示共通主功能。同批的加热覆盖专题可用购买开场或其中一张功能图专门解释有来源的范围，其他套的普通自由图继续服务各自的购买主题。用户补充方向、手选功能图、锁定画面和平台硬要求继续优先
+- **AND** 可编辑自动图使用暖光或热区示意，且相应效果既未分配给该图的功能渲染任务也不服务本套购买主题时，SHALL 进入既有局部修复，保留有据的实体部件、显示和原印字，补充该专题缺少的可见证据
+- **AND** 来源仅标称温度稳定且未给出验证证据时，画布可以注明标称。套级功能画面证明 SHALL 依据可见作用，实体的单帧读数和标称说明仅支持对应显示和来源文字
+- **AND** 自动范围专题仅用细轮廓且无区域效果时，系统 SHALL 将对应图位送入既有局部修复，提示词使用有来源、边界可辨且保留材质的区域示意
+- **AND** 范围示意的填色 SHALL 限于来源支持且当前可见的实物表面。轮廓外、相邻未标示部位和裸露皮肤保留原色，局部图在可见材质边界停止填色。功能审核 SHALL 根据对应事实、可见区域和最终提示词核对填色证明，允许策略与逐图描述使用不同措辞
+- **AND** 恒温标称画布文案 SHALL 同时注明资料来源，融合图与该事实直接相关的专题图可以引用。单帧读数和加热示意仍只表达各自的可见证据
+
+#### Scenario: 无字商品首图可以表达功能
+- **WHEN** 用户生成新的 AI 营销套图
+- **THEN** 规划与局部修复根据商品用途为首图选背景并保持无新增文字。图型允许时可使用有事实依据的操作状态和功能效果，同商品多套优先切换有依据的实际动作或状态
+- **AND** 严格白底商品图按原图型约束执行，平台要求与用户锁定内容优先
+
+#### Scenario: 二十张的图文分工与交付
+- **WHEN** 用户提供参考图并生成二十张，平台与锁定设置允许自由编排
+- **THEN** 按本套叙事安排行为、局部和功能证明。三张带字功能渲染占用兼容的原轮播图位。规格表、尺寸图及其它普通信息页可在剩余兼容图位安排，最多四张
+- **AND** 其他自动安排的图用不同的真实使用任务或购买角度发散。每张可配文图的最终提示词含设定语言的标语原文及排版要求，不用纯展示或无字氛围图填充；平台、指定无字图型及锁定规则优先
+- **AND** 融合图传全部原图。其它图默认只传主体图，确需辨认的部件、视面、状态或款式可补图。高置信跨套重复用既有预算尝试修复，仍相似的有效图位保持可生成并记录提醒。事实、身份、平台约束和上游实际失败仍按原流程处理
+
+#### Scenario: 功能数量与图片张数不同
+- **WHEN** 可配文的兼容位置少于三个，或商品资料不足以支持三张各有证据的渲染
+- **THEN** 按实际条件优先安排有依据的融合图，再安排能够各自说明可见作用的独立图。以原有轮播数量安排其余图，明确显示缺少的张数及对应原因
+
+#### Scenario: 从零并行规划三套
+- **WHEN** 同一批次请求三套各二十张，分析与各套初稿有效
+- **THEN** 模型收到一次共享分析和三次逐套规划；同一方案的多份各自占一个稳定位置，重试使用原位置
+
+### Requirement: 自由编排套图的购买理由与视觉开场可辨
+
+同商品的自动营销套图 SHALL 以各自有据的购买理由组织画面。最早的可自由设计图与其后的主要证据 SHALL 落实本套购买理由，逐图最终提示词明确主体占比和位置、人与物的空间关系、景别或版式。商品身份、必要功能证据和用户约束继续生效。
+
+#### Scenario: 同商品重复购买理由
+
+- **WHEN** 本套主购买理由与同会话、同商品近期的参照套图高度相似，并有可编辑关键画面
+- **THEN** 系统 SHALL 以已有局部修复请求同时重写主购买理由和关联关键图
+- **AND** 改写采用另一项有据的顾虑、决策时刻或购买收益，保留其它已通过图及必要的功能证明
+- **AND** 同一有据控制按钮的接近和按下归入同一操作题。同组档位对照和实物切换用同一套展开，控制器及读数按实物保留
+
+#### Scenario: 逐图设计与 Agent 通用艺术方向
+
+- **WHEN** 新规划的自动首图或其它图已有明确的环境和光线
+- **THEN** 实际生图提示词 SHALL 保留自动首图无新增文字，以及逐图已指定的构图、背景、配色与光线
+- **AND** 自由功能渲染 SHALL 执行已定的商品件数、姿态、朝向、机位和支撑关系，通用渲染只补充材质和效果。Agent 的通用背景色、打光或字体方向只能为未指定且允许的内容提供补充。三张带字功能渲染优先执行逐图设计的文案位置、字体处理和视觉层级
+
+### Requirement: AI 营销套图分配三张带字功能渲染
+
+开启 AI 营销提示词时，对于商品证据和允许图位充足的新 VH 规划，每套 SHALL 在原有轮播数量内交付恰好一张信息融合功能渲染和两张独立功能渲染。此分工 SHALL 优先于自动图中“共通功能只由其他套图证明”和“已有操作即可省略功能渲染”的安排。三张 SHALL 使用允许配文的非首图图型，并保留商品事实、平台硬要求、用户手选及锁定内容。非 AI 营销规划和历史冻结方案 SHALL 按各自的原有规则处理。
+
+#### Scenario: 六图套保留专题开场并交付三张带字渲染
+
+- **WHEN** 新的六图 AI 营销套图有足够的有据功能和自动图位
+- **THEN** 在六张内部安排一张融合图和两张独立功能图，其余图位按商品识别、购买专题和其它证据分配
+- **AND** 商品的共通主功能在本套融合图上可见，即使另一个套图已将该功能用作自己的购买专题
+- **AND** 三张的角色、商品事实、可见效果和目标语言文案 SHALL 贯穿初稿、局部修复、冻结计划及最终生图提示词
+- **AND** 套图图卡 SHALL 根据保存的功能分工显示「信息融合图」或「功能渲染图」，并保留图位原标题
+
+#### Scenario: 融合图使用全部上传原图
+
+- **WHEN** 新的自动融合图有上传参考图
+- **THEN** 系统 SHALL 将主体图与全部信息、效果、规格等原图一并传给该图的生图模型，并在冻结计划中记录完整分配。执行和补图 SHALL 保留完整分配，缺图或上游不接受全部附件时报告对应失败
+- **AND** 主体图定义商品身份及真实结构，其余来源提供对应信息和可见证据。融合图 SHALL 在一个新的商品画面中展示主要功能，并按目标语言分层呈现影响购买的已确认信息。图片来源的背景、原版式及未经分配的文案不应复制进画面
+- **AND** 自动融合图 SHALL 省略新增的尺寸数值、尺码标签、选码对照及测量标线。尺码参考图仍作为附件用于核对商品外形和比例。需要说明尺寸或选码时，规划在现有轮播图位中安排独立尺寸图。已确认的温档、容量等功能参数继续按融合图分工呈现
+- **AND** 两张独立功能图仍按各自功能选择必要参考。三张功能图 SHALL 分别规划背景、承托、景别和字体层级。背景 SHALL 通过具体的使用环境或与用途有关的棚景材质交代该图的功能，近摄保留相关环境或材质线索。自动功能图的初稿、局修和最终生图指令 SHALL 执行这项背景要求，用户指定背景和平台约束优先
+
+#### Scenario: 自动营销图按画面安排文案
+
+- **WHEN** 新 AI 营销套图的自动图允许新增文案
+- **THEN** 初稿、局修和最终生图提示词 SHALL 用清楚的主标题、可读的短辅文或突出的关键数值形成层级，按商品构图放置文字并保留必要事实、单位和口径
+- **AND** 融合图的已分配关键信息 SHALL 分配到与证据关联的可读文字区域，避免单列等权小字、项目符号、编号清单或重复参数卡。专用尺寸图和规格对照图继续按其图型使用真实标签和对照
+- **AND** 自动功能图明确使用空白背景或清单式排版时，系统 SHALL 在既有局修预算内请求重写对应画面。用户指定背景、版式及平台约束优先
+
+#### Scenario: 功能渲染与普通信息图分别计数
+
+- **WHEN** 自动规划还需安排规格表、尺寸图或普通说明页
+- **THEN** 普通信息页 SHALL 沿用原有上限，三张功能渲染 SHALL 计入同一套轮播总数，并按自身分工核对
+- **AND** 无字渲染、单纯动作摄影和只有文字参数的说明页 SHALL NOT 计入三张
+- **AND** 三张功能图可展示该图分配的商品功能和关键信息，其余自由图 SHALL 继续按本套购买主题的证据规则审核
+
+#### Scenario: 融合图表现成对手套的主作用
+
+- **WHEN** 已确认商品是一双加热手套，来源支持手背及五指加热
+- **THEN** 自动融合图在兼容图位 SHALL 用一个连贯画面同时呈现两只手套。一只展示贴合其已确认可见面的热效，另一只保持真实材质与自然外观供识别
+- **AND** 自动规划把另一只安排在画外或省略可见对照时，SHALL 进入局部修复。用户手选、锁定及平台硬要求优先
+- **AND** 画布 SHALL 同时用目标语言集中说明商品主要作用和实质影响购买的各项已确认信息，以主标题和短文案建立层级，保留标称、适用范围和规格口径
+- **AND** 已确认温档、标称容量或裸指接触屏幕用途时，自动融合图 SHALL 引用相应事实并安排可见原文。审核 SHALL 核对已确认的数值，按可识别的目标语言文案核对热区、裸指用途及容量口径。局修 SHALL 点明本图缺失的事实和文案，沿用已合格的构图与排版
+- **AND** 融合图的容量排版指令 SHALL 将容量值与已分配的口径原文绑定在同一文字区，将口径排在数值下方，同时保留温档、主标题及其它已分配文案
+- **AND** 主作用以画面证明。其余已确认信息可用短文案呈现，入镜道具随各套购买主题选择。有热效和原色的手套对照 SHALL 使用同尺码手套。热效手套完整展示闭合的五指和手背。需要演示触屏时，由原色手套露出两指并呈现裸指与屏幕的接触点，避免遮挡热区
+- **AND** 当已有各套购买开场且未指定额外设计方向时，非触屏主题的自动融合图 SHALL 将触屏用途保留为文案和事实引用，并按本套主题构图；手机及接触动作不入镜。五指热效 SHALL 贯通到五根指尖，审核指根截断指令。缺少融合图关键信息且其它原图位完整时，优先修复该图
+- **AND** 既有单主体功能图、无字商业 CG、严格白底首图继续按对应图型要求执行
+
+#### Scenario: 独立功能图各有可见重点
+
+- **WHEN** 规划两张独立功能渲染
+- **THEN** 两张 SHALL 各用一项有证据的能力、可见操作或作用结果作为构图中心，并各自带少量与这项能力直接相关的商品信息
+- **AND** 每张提示词 SHALL 写明可见的渲染表现、带引号的目标语言文案原文及独立的文字位置和字体层级
+- **AND** 引文只包含买家需要的功能标题与商品说明，取景和道具安排留在画面指令中
+- **AND** 自动图的引文同时含独立的买家说明和可明确分离的取景句时，系统 SHALL 保留原买家说明并将取景句移出引号。无法明确分离时走已有局修
+- **AND** 若两张共享同一功能事实，SHALL 分别揭示不同且有证据的操作、状态或结果
+- **AND** 自动功能图 SHALL 在策划和最终生图提示词中明确各自可辨的主体动作、状态或承托关系，并在局修预算内处理同套重复动作。允许有证据的效果在主体前后呈现空间层次，实物上的局部效果仍遵守已确认的范围
+- **AND** 除已确认的功能及用途外，若参考图直接支持对应的操作部件或可见接触结构，SHALL 允许用该结构表现能力，例如指尖开口、掌面纹理和袖口拉片。画面和文案限于能核对的结构、状态或接触，未证实的性能、屏幕响应、拉动行程和内部构造不得作为证明
+
+#### Scenario: 同商品十套购买理由与画面可辨
+
+- **WHEN** 对同一商品独立规划十套
+- **THEN** 各套 SHALL 有可辨的有据购买理由，三张功能图 SHALL 逐图设计构图、渲染方式、文案位置、字体和信息层级
+- **AND** 独立的批量方案 SHALL 在起稿及局修沿用分配给三张功能图的构图和字体方向，由模型根据各图事实决定具体画面与引文。用户指定的设计方向优先
+- **AND** 对于有多项可见能力且有足够自动图位的批次，初稿和局修 SHALL 使用随方案稳定分配的独立图证据组合，优先回应对应的购买主题，并分散可用证据。专门的裸指触屏动作留给相关购买主题。只拍持机或露指结构时不得转写为触屏演示
+- **AND** 策划与审核 SHALL 对照同套和同商品的主要画面摘要，在既有修复预算内重写高度相似的自动图位，保留已确认事实及本套购买理由
+- **AND** 同一控制器的相同按压近景或相同的裸指触屏近景复用为独立功能图时 SHALL 参与跨套查重，局修可采用其它有据功能或不同的主体关系与可见结果
+- **AND** 重复用持机动作表现独立功能时 SHALL 参与跨套查重。持机照片只支持可见的握持动作，触屏演示须有直接接触的来源，屏幕响应须另有证据
+- **AND** 实图验收 SHALL 逐张查看落盘成品，核对三张分工、效果可见、商品保真、文字准确及套间和套内差异
+
+#### Scenario: 手选或锁定图已经满足部分分工
+
+- **WHEN** 某张手选、锁定或平台指定的非首图同时满足一种功能渲染分工与图型约束
+- **THEN** 系统 SHALL 将该图计入相应分工，并使用可编辑图位补齐剩余分工
+- **AND** 一个图位 SHALL 只计一次。指定内容与三张的数量或分工冲突时，SHALL 保留指定内容并说明冲突
+
+#### Scenario: 可用图位或已确认事实不足
+
+- **WHEN** 商品首图、平台要求、手选或锁定内容占用图位，或者资料不足以支撑三张有据功能画面
+- **THEN** 自动规划 SHALL 优先安排有依据的融合图，再安排能够独立说明已知效果的功能图
+- **AND** 兼容的自动功能图可以同时承担本套购买开场，仍只计一张
+- **AND** 系统 SHALL 按现有结果提示展示缺少的数量及原因，保持商品事实和请求的轮播数量
+- **AND** 附件中的示例宣传语、数值和未确认功能 SHALL NOT 自动变成商品事实
+
+#### Scenario: 总张数足够但功能渲染分工未满足
+
+- **WHEN** 商品证据和图位充足，初稿返回了请求的图片数量，但漏掉某个功能渲染分工，或对应条目缺少有据的可见效果或画布文案
+- **THEN** 系统 SHALL 在已有预算内修复对应图位，保留其余通过审核的图
+- **AND** 查重局修 SHALL 保留原本合格的功能分工。若候选修复使该图丢失有效分工，继续使用已通过的上一版图位
+- **AND** 合并局修被拒且原图位齐全时，剩余一次修复 SHALL 优先补齐缺少的功能分工
+- **AND** 原有功能图图位可编辑且能承担该分工时，局修 SHALL 优先复用该图位。两个需要转换的多余功能图 SHALL 用不同的有据展示构图
+- **AND** 补齐分工时 SHALL 提供可作可见证明的事实候选，排除仅有标称说明而不能由当前画面证明的焦点
+- **AND** 局修结束后仍有缺项时，结果 SHALL 指明缺少的分工和原因，不以轮播数量达标视为功能渲染达标
+
+### Requirement: 套图按商品用途选择背景
+
+新套图的首图、商业 CG、功能图和 SKU 功能渲染 SHALL 按商品用途与当前画面选择背景。AI 营销初稿、局修和最终提示词以及普通套图规则 SHALL 取消默认纯白背景和白底样式选项。平台硬约束、用户明确指定和已冻结的提示词 SHALL 继续保留。
+
+#### Scenario: 新建套图取消白底默认
+
+- **WHEN** 用户新建 AI 营销或普通套图且没有明确背景要求
+- **THEN** 首图不固定纯白；手选或自动功能渲染、商业 CG 和 SKU 功能渲染以清晰、与商品用途匹配的背景呈现
+- **AND** 规划器不向新图推荐白底首图图型，最终生图提示词不追加白底回退
+- **AND** AI 原稿把纯白棚拍用作背景时，SHALL 进入现有的逐图局修，使用与本图任务一致的场景或承托材质。局修后仍违反该规则的图位不可提交生图
+
+#### Scenario: 旧记录与平台约束兼容
+
+- **WHEN** 复用旧冻结套图，或用户、平台对某图明确要求白底
+- **THEN** 冻结提示词和明确指定的背景继续生效，不将其白底要求扩展为其他新图的默认值
+
+### Requirement: Empty dated Creation directories are removed after deletion
+删除套图时，系统 SHALL 分别检查该套图的生成图片及 JSON 元数据所属的标准日期套图分组。系统 SHALL 移除已空的 `YYYY-MM-DD-creation` 分组，并 SHALL 保留仍有内容的分组、共享日期目录和月目录。清理分组时 MUST 使用非递归删除，并跳过通过符号链接或目录联接解析到另一位置的路径。
+
+#### Scenario: Deleting the last Creation set in a date group
+- **WHEN** 用户删除某个标准日期分组中的最后一套套图
+- **THEN** 存储层移除已空的图片或 JSON 套图分组目录
+- **AND** 保留日期目录和其他模式的文件
+
+#### Scenario: A date group still contains files or is linked
+- **WHEN** 套图分组仍有其他文件或目录，或该分组经链接指向另一位置
+- **THEN** 存储层保留该分组和其内容
+
+### Requirement: 套图参考图在裁剪后保持稳定的角色身份
+
+对于普通 Creation 轮播项与 SKU 项，系统 SHALL 为每张接收的参考图保留一基、代表原始上传顺序的稳定 `referenceIndex`。角色元数据、SKU 主体元数据和 coverage 来源中的 `index`、`referenceIndex` 或 `reference_index` SHALL 指向该原始上传身份，并在浏览器压缩改名、编码转换、角色筛选、coverage 过滤、去重和调度重排后继续可用。存在有效稳定索引时，系统 MUST 优先使用该索引恢复图片角色；系统 MUST NOT 把当前已筛选附件数组的位置当作原始上传索引，也 MUST NOT 因文件名改变而把该图片归属到另一角色。
+
+稳定索引不存在的历史输入可以继续使用既有文件名和输入顺序回退，但该回退 MUST NOT 覆盖有效稳定索引。该规则 SHALL 不改变智能参考图调度的相关度、动态数量或字节预算、全局上传上限，且 SHALL NOT 将全部上传图作为角色匹配失败的兜底。
+
+#### Scenario: 压缩改名的非首位主体保持主体角色
+
+- **WHEN** 用户原始上传的第 1 张为场景图、第 2 张为商品主体图、第 3 张为材质图，且第 2、3 张在浏览器压缩后获得新的文件名
+- **AND** 当前项选择第 2 张主体图和第 3 张材质图作为实际附件
+- **THEN** 系统按两张图各自的原始稳定索引恢复商品主体和材质角色
+- **AND** 不会将第 2 张误标为场景图或将第 3 张误标为商品主体
+
+#### Scenario: 覆盖筛掉中间参考图后角色不移位
+
+- **WHEN** 原始上传列表依次为商品主体、包装和材质图，且当前项的 coverage 或调度筛掉中间包装图
+- **THEN** 剩余材质图继续使用其原始上传索引匹配材质角色
+- **AND** 系统不会因为它位于当前附件列表的第 2 位而把它匹配为原始第 2 张包装角色
+
+#### Scenario: 同名上传图由稳定索引消歧
+
+- **WHEN** 两张不同上传图具有相同文件名但对应不同的稳定上传索引和参考角色
+- **THEN** 系统按稳定上传索引分别恢复两个角色
+- **AND** 当前项的标签和提示词不会因同名文件而把两张图视为同一角色
+
+### Requirement: 套图以首个实际附件锁定主体身份
+
+普通 Creation 轮播项与 SKU 项 SHALL 在参考图选择完成后，把该当前项选定的主体锚点置于实际附加到生成请求的第一张图片。该首个实际附件 SHALL 是当前项唯一的主体身份权威，而不是原始上传列表第一张图片的固定同义词。系统 SHALL 在参考图标签、规划提示词和共享运行时生成提示词中要求生成结果保持该锚点所示同一物理商品及变体的轮廓、比例、几何、配色、材质、Logo、标识、五金和可见结构；相机、场景、布局、灯光、背景以及已允许的主体外文案可以变化。
+
+每一张后续实际附件 SHALL 仅提供其被分配参考角色的事实或视觉证据，并 SHALL NOT 重定义、替换或切换首张主体锚点的商品、变体、外形、配色、Logo、五金或可见结构。辅助参考图与主体锚点冲突时，首张主体锚点 SHALL 优先。该主体身份锁 SHALL 与既有主体表面内容和原语言保护同时生效，且 SHALL 不把辅助图中的主体外来源卡片、角标、水印或促销文字提升为主体身份内容。
+
+系统 SHALL 逐件约束画内对应商品在实际可见面上的零件、标记及其原有位置。直接生成的自动首图 SHALL 优先采用主参考图所支持的完整商品视角，以及该视角能清楚呈现的操作。若直接生成的场景图涉及主体图未覆盖的可见结构，系统 SHALL 根据该操作已绑定的外观事实选择必要局部来源。开合变化 SHALL 以实际附件中同款、同部位的可见依据为准，其余部件保持主体锚点所示状态。
+
+首次生成、套图补图、重生成、修复和执行历史冻结提示词 SHALL 使用同一主体锚点与辅助图边界；运行时 SHALL 为缺少该约束的普通历史提示词补齐身份锁，而无需重新规划。该规则 SHALL NOT 要求或新增上游 `input_fidelity` 参数。
+
+#### Scenario: 主体锚点先于辅助参考图附加
+
+- **WHEN** 当前轮播项选择了一张商品主体图和一张材质图，且商品主体图在原始上传列表中不是第一张
+- **THEN** 生成请求的第 1 张实际附件为选定商品主体图
+- **AND** 该图的标签声明其为当前项唯一主体身份权威
+- **AND** 后续材质图的标签只允许它贡献材质细节
+
+#### Scenario: 辅助图与主体图存在冲突
+
+- **WHEN** 当前项的包装、材质、场景或另一商品主体类辅助参考图与首张主体锚点在外形、配色、Logo、五金或可见结构上不一致
+- **THEN** 生成提示词要求结果以首张主体锚点为准
+- **AND** 辅助参考图只能贡献其分配角色的约束或事实，不能把生成主体切换为辅助图所示商品或变体
+
+#### Scenario: 补图和历史冻结提示词保持主体锁
+
+- **WHEN** 用户对一项普通轮播图或 SKU 图执行套图补图、重生成或历史记录修复
+- **AND** 该项使用与首次生成相同的上传参考图、角色元数据和当前项定义
+- **THEN** 请求使用相同的主体锚点、实际附件顺序和辅助图角色边界
+- **AND** 即使保存的历史提示词早于本规则，运行时也会补齐主体身份锁
+
+#### Scenario: 一双商品的两个可见面各自保留原有部件
+
+- **WHEN** 主体图展示一双带控制模块的商品且场景图中两件的安装面均入镜
+- **THEN** 运行时按各自的参考实体保留两件的模块及标记
+- **AND** 同款局部参考仅为其展示的活动部件提供状态依据
+
+#### Scenario: 直接生成的首图与场景图分配部件证据
+
+- **WHEN** 场景操作绑定了主体图未覆盖的外观事实，且另有对应局部图
+- **THEN** 自动首图采用主参考所支持的完整商品构图和可见部件状态
+- **AND** 承担该操作的场景图在预览时冻结主参考及必要的局部图
+
+#### Scenario: 信息图重构继续使用唯一来源图
+
+- **WHEN** 当前项为 `infographic-rebuild`
+- **THEN** 系统继续只附加该项精确匹配的来源信息图并执行 canonical source-only 重构提示词
+- **AND** 系统不会附加普通套图的主体身份锁、主体锚点标签或辅助参考图角色装饰

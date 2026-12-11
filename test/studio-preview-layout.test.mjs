@@ -18,6 +18,7 @@ const browserConfigPath = new URL("../lib/browser-config.mjs", import.meta.url);
 const browserImageCachePath = new URL("../lib/browser-image-cache.mjs", import.meta.url);
 const configModelPickerPath = new URL("../lib/config-model-picker.mjs", import.meta.url);
 const creationListingViewPath = new URL("../lib/creation-listing-view.mjs", import.meta.url);
+const creationRecordBrowserPath = new URL("../lib/creation-record-browser.mjs", import.meta.url);
 const creationRecordListViewPath = new URL("../lib/creation-record-list-view.mjs", import.meta.url);
 const creationReferenceDragPath = new URL("../lib/creation-reference-drag.mjs", import.meta.url);
 const creationReferenceAnalysisViewPath = new URL("../lib/creation-reference-analysis-view.mjs", import.meta.url);
@@ -31,9 +32,9 @@ const generationLogPanelPath = new URL("../lib/generation-log-panel.mjs", import
 const generationLogStorePath = new URL("../lib/generation-log-store.mjs", import.meta.url);
 const pptAnalysisClientPath = new URL("../lib/ppt-analysis-client.mjs", import.meta.url);
 const stylesAssetVersion = "20261105-output-toggle-1";
-const appAssetVersion = "20261106-output-no-hints-1";
+const appAssetVersion = "20261210-record-paging";
 const pptModuleAssetVersion = "20260527-density-overlap-1";
-const creationQueueModuleAssetVersion = "20261102-creation-render-1";
+const creationQueueModuleAssetVersion = "20261210-stream-responsiveness";
 const quickBlendModuleAssetVersion = "20260928-aspect-ratio-value-only-1";
 
 test("static assets use the current cache-busting version", async () => {
@@ -848,7 +849,7 @@ test("studio prompt filmstrip keeps its session boundary across direct and polle
   assert.match(getFilmstripItemsBody, /const visibleFilenames = new Set\(\[[\s\S]*promptFilmstripBaselineFilenames[\s\S]*promptFilmstripSessionFilenames/);
   assert.match(getFilmstripItemsBody, /\.filter\(\(item\) => visibleFilenames\.has\(String\(item\?\.filename \|\| ""\)\.trim\(\)\)\)[\s\S]*\.slice\(0, PROMPT_FILMSTRIP_MAX_HISTORY_LIMIT\)/);
   assert.doesNotMatch(getFilmstripItemsBody, /promptFilmstripHistoryLimit/);
-  assert.match(startGenerationBody, /const job = createJob\(\);\s*registerPromptFilmstripSessionJob\(job\); state\.jobs\.unshift\(job\);/);
+  assert.match(startGenerationBody, /const job = applyQueuedJobConfigSnapshot\(createJob\(\)\);[\s\S]*registerPromptFilmstripSessionJob\(job\);\s*state\.jobs\.unshift\(job\);/);
   assert.match(loadGalleryBody, /state\.gallery = sortGalleryItemsByCreatedAtDesc\(hydratedGallery\.items\);\s*capturePromptFilmstripBaseline\(\);/);
   assert.match(applySnapshotsBody, /upsertGalleryItem\(task\.item\);\s*recordPromptFilmstripSessionResult\(task, task\.item\);/);
   assert.match(runGenerationBody, /GENERATION_STREAM_EVENTS\.SAVED[\s\S]*upsertGalleryItem\(payload\.item\);\s*recordPromptFilmstripSessionResult\(job, payload\.item\);/);
@@ -1047,7 +1048,7 @@ test("config drawer uses a quieter structured settings layout", async () => {
   const html = await readFile(indexPath, "utf8");
   const styles = await readFile(stylesPath, "utf8");
 
-  assert.match(html, /<div class="drawer-panel config-panel">/);
+  assert.match(html, /<div class="drawer-panel config-panel" role="dialog" aria-modal="true" aria-labelledby="configDrawerTitle" tabindex="-1">/);
   assert.match(html, /<div class="config-drawer-body">[\s\S]*<section class="config-card config-connection-card" aria-labelledby="configConnectionTitle">/);
   assert.match(html, /<h3 id="configConnectionTitle" data-ui-i18n="connectionSection">调用通道<\/h3>/);
   assert.doesNotMatch(html, /config-drawer-summary/);
@@ -1395,8 +1396,8 @@ test("reference images are compressed before generation uploads", async () => {
   assert.match(app, /function startReferenceGenerationCompression\(item\) \{/);
   assert.match(app, /item\.generationFilePromise = prepareGenerationReferenceImageFile\(item\.file\)/);
   assert.match(app, /function getGenerationReferenceFile\(item\) \{/);
-  assert.match(app, /const referenceFiles = state\.referenceFiles\.map\(getGenerationReferenceFile\);/);
-  assert.match(app, /await ensureReferenceGenerationFilesReady\(\);[\s\S]*const job = createJob\(\);/);
+  assert.match(app, /const referenceFiles = state\.referenceFiles\.map\(getGenerationReferenceFileForRequest\);/);
+  assert.match(app, /const job = applyQueuedJobConfigSnapshot\(createJob\(\)\);\s*job\.referenceFiles = await Promise\.all\(job\.referenceFiles\);/);
   assert.match(app, /job\.referenceFiles\.forEach\(\(file\) => \{[\s\S]*formData\.append\("referenceImages", file\);/);
 });
 
@@ -1463,8 +1464,8 @@ test("style transfer mode can use every style preset with before and after previ
   assert.match(app, /function hasSelectedStyleTransferPreset\(\) \{/);
   assert.match(app, /function renderStyleTransferPresetPreview\(\) \{/);
   assert.match(app, /const showPreview = Boolean\(preset\.beforeImage && preset\.image\);/);
-  assert.match(app, /function ensureStyleTransferPresetReferenceFileReady\(\) \{/);
-  assert.match(app, /await ensureStyleTransferPresetReferenceFileReady\(\);[\s\S]*const job = createStyleTransferJob\(\);/);
+  assert.match(app, /function ensureStyleTransferPresetReferenceFileReady\(preset\) \{/);
+  assert.match(app, /hasPresetStyle \? ensureStyleTransferPresetReferenceFileReady\(preset\)/);
   assert.match(app, /styleTransferReferenceImageName:\s*stylePresetFile\?\.name \|\| styleItem\?\.file\?\.name \|\| ""/);
 });
 
@@ -1613,9 +1614,9 @@ test("quick blend mode implements upload pairing queue preview and cleanup contr
   assert.match(quickBlendView, /refs\.quickBlendGenerateButton\.disabled = !validation\.ok \|\| preparingReference;/);
   assert.match(quickBlendView, /const hasStoredFeedback = Boolean\(state\.quickBlend\.feedback\);[\s\S]*const fallbackKind = validation\.ok \? "success" : "";[\s\S]*renderQuickBlendFeedback\(message, hasStoredFeedback \? state\.quickBlend\.feedbackKind \|\| fallbackKind : fallbackKind\);/);
   assert.doesNotMatch(quickBlendView, /queuedWouldOverflow|availableSlots|queueMessage/);
-  assert.match(quickBlendView, /function createQuickBlendJobs\(\) \{[\s\S]*mode:\s*"quick-blend"[\s\S]*quickBlendPairIndex:\s*String\(index \+ 1\)[\s\S]*quickBlendAImageName:\s*pair\.a\.file\.name[\s\S]*quickBlendBImageName:\s*pair\.b\.file\.name[\s\S]*quickBlendAFile[\s\S]*quickBlendBFile[\s\S]*referenceFiles[\s\S]*referenceImageNames/);
+  assert.match(quickBlendView, /function createQuickBlendJobs\(\) \{[\s\S]*mode:\s*"quick-blend"[\s\S]*quickBlendPairIndex:\s*String\(index \+ 1\)[\s\S]*quickBlendAImageName:\s*pair\.a\.file\.name[\s\S]*quickBlendBImageName:\s*pair\.b\.file\.name[\s\S]*referenceFiles[\s\S]*referenceImageNames/);
   assert.match(app, /function appendQuickBlendReferencesToFormData\(formData, job\) \{[\s\S]*formData\.set\("mode", "quick-blend"\);[\s\S]*formData\.set\("quickBlendPairIndex", job\.quickBlendPairIndex\);[\s\S]*formData\.set\("quickBlendAImageName", job\.quickBlendAImageName\);[\s\S]*formData\.set\("quickBlendBImageName", job\.quickBlendBImageName\);[\s\S]*job\.referenceFiles\.forEach\(\(file\) => formData\.append\("referenceImages", file\)\);/);
-  assert.match(quickBlendView, /async function startQuickBlendGeneration\(\) \{[\s\S]*const jobs = createQuickBlendJobs\(\);[\s\S]*state\.jobs\.unshift\(\.\.\.jobs\);[\s\S]*state\.quickBlend\.previewKey = makeJobPreviewKey\(jobs\[0\]\.id\);[\s\S]*jobs\.forEach\(\(job\) => recordJobQueued\(job\)\);[\s\S]*renderAll\(\);[\s\S]*setActiveView\("quick-blend"\);[\s\S]*scheduleGenerationQueue\(\);/);
+  assert.match(quickBlendView, /async function startQuickBlendGeneration\(\) \{[\s\S]*const jobs = createQuickBlendJobs\(\);[\s\S]*job\.referenceFiles = await Promise\.all\(job\.referenceFiles\);[\s\S]*state\.jobs\.unshift\(\.\.\.jobs\);[\s\S]*jobs\.forEach\(\(job\) => recordJobQueued\(job\)\);[\s\S]*scheduleGenerationQueue\(\);/);
 
   assert.match(app, /quickBlend:\s*\{[\s\S]*feedback:\s*"",[\s\S]*feedbackKind:\s*"",[\s\S]*generationKeys:/);
   assert.match(app, /function storeQuickBlendGenerationItem\(item\) \{/);
@@ -1631,7 +1632,7 @@ test("quick blend mode implements upload pairing queue preview and cleanup contr
   assert.match(app, /function setQuickBlendFeedback\(message = "", kind = ""\) \{[\s\S]*state\.quickBlend\.feedback = message;[\s\S]*state\.quickBlend\.feedbackKind = kind;/);
   assert.match(app, /const taskPreviewKey = makeJobPreviewKey\(task\.id\);[\s\S]*const wasSelectedPreview = state\.selectedPreviewKey === taskPreviewKey;[\s\S]*const wasTrackedQuickBlendJob = task\.mode === "quick-blend" && existingJobs\.has\(task\.id\);/);
   assert.match(app, /if \(task\.status === "error" && task\.mode === "quick-blend"\) \{[\s\S]*removeQuickBlendGenerationKey\(taskPreviewKey\);[\s\S]*if \(wasTrackedQuickBlendJob \|\| wasSelectedPreview\) \{[\s\S]*setQuickBlendFeedback\(task\.errorMessage \|\| "快速溶图任务失败。", "error"\);/);
-  assert.match(app, /if \(job\.mode === "quick-blend"\) \{[\s\S]*payload\.item\.mode = "quick-blend";[\s\S]*storeQuickBlendGenerationItem\(payload\.item\);[\s\S]*replaceQuickBlendGenerationKey\(makeJobPreviewKey\(job\.id\), makeGalleryPreviewKey\(payload\.item\.filename\)\);/);
+  assert.match(app, /if \(job\.mode === "quick-blend"\) \{[\s\S]*payload\.item\.mode = "quick-blend";[\s\S]*storeQuickBlendGenerationItem\(payload\.item\);[\s\S]*replaceQuickBlendGenerationKey\(taskPreviewKey, savedPreviewKey\);/);
   assert.match(app, /if \(job\.mode === "quick-blend"\) \{[\s\S]*removeQuickBlendGenerationKey\(makeJobPreviewKey\(job\.id\)\);[\s\S]*setQuickBlendFeedback\(message, "error"\);/);
   assert.match(app, /async function deleteGalleryItem\(item\) \{[\s\S]*preserveQuickBlendGenerationItemForDelete\(item\),[\s\S]*state\.gallery = state\.gallery\.filter/);
   assert.match(app, /async function clearHistory\(\) \{[\s\S]*preserveQuickBlendGenerationItemForDelete\(item\),[\s\S]*state\.gallery = \[\];/);
@@ -1848,7 +1849,7 @@ test("quick blend mode supports optional C/D groups and layout metadata", async 
   assert.match(quickBlendView, /quickBlendDImageName:\s*pair\.d\?\.file\?\.name \|\| ""/);
   assert.match(quickBlendView, /quickBlendLayoutOrder:\s*state\.quickBlend\.layoutOrder/);
   assert.match(quickBlendView, /quickBlendPlacementShape:\s*state\.quickBlend\.placementShape/);
-  assert.match(quickBlendView, /referenceFiles:\s*\[getQuickBlendGenerationFile\(pair\.a\), getQuickBlendGenerationFile\(pair\.b\), getQuickBlendGenerationFile\(pair\.c\), getQuickBlendGenerationFile\(pair\.d\)\]\.filter\(Boolean\)/);
+  assert.match(quickBlendView, /referenceFiles:\s*QUICK_BLEND_GROUPS\.map\(\(group\) => getGenerationReferenceFileForRequest\(pair\[group\]\)\)\.filter\(Boolean\)/);
 
   assert.match(app, /formData\.set\("quickBlendCImageName", job\.quickBlendCImageName \|\| ""\);/);
   assert.match(app, /formData\.set\("quickBlendDImageName", job\.quickBlendDImageName \|\| ""\);/);
@@ -1940,7 +1941,7 @@ test("style transfer generation builds a preservation prompt and submits both im
   assert.match(app, /job\.referenceFiles\.forEach\(\(file\) => \{[\s\S]*formData\.append\("referenceImages", file\);/);
   assert.match(
     app,
-    /startGeneration[\s\S]*if \(state\.studioMode === "style-transfer"\) \{[\s\S]*await ensureStyleTransferGenerationFilesReady\(\);[\s\S]*const job = createStyleTransferJob\(\);/,
+    /const job = applyQueuedJobConfigSnapshot\(createStyleTransferJob\(\)\);[\s\S]*job\.referenceFiles = \[sourceFile, styleFile\];/,
   );
   assert.match(server, /buildGenerationReferenceImageLabels/);
   assert.match(server, /getStyleTransferReferenceImageLabels\(generationMode,\s*styleTransferStylePreset,\s*referenceImages = \[\],\s*options = \{\}\)/);
@@ -1949,16 +1950,14 @@ test("style transfer generation builds a preservation prompt and submits both im
 test("reference analysis generation uploads prepared reference images", async () => {
   const app = await readFile(appPath, "utf8");
 
-  assert.match(app, /function getReferenceAnalysisGenerationFile\(item\) \{/);
   assert.match(app, /function startReferenceAnalysisGenerationCompression\(item\) \{/);
-  assert.match(app, /function ensureReferenceAnalysisGenerationFilesReady\(\) \{/);
   assert.match(
     app,
-    /function createReferenceAnalysisJob\(\) \{[\s\S]*const referenceFiles = state\.referenceAnalysis\.files\.map\(getReferenceAnalysisGenerationFile\)\.filter\(Boolean\);/,
+    /function createReferenceAnalysisJob\(\) \{[\s\S]*const referenceFiles = state\.referenceAnalysis\.files\.map\(getGenerationReferenceFileForRequest\)\.filter\(Boolean\);/,
   );
   assert.match(
     app,
-    /startReferenceAnalysisGeneration[\s\S]*await ensureReferenceAnalysisGenerationFilesReady\(\);[\s\S]*const job = createReferenceAnalysisJob\(\);/,
+    /const job = applyQueuedJobConfigSnapshot\(createReferenceAnalysisJob\(\)\);[\s\S]*job\.referenceFiles = await Promise\.all\(job\.referenceFiles\);/,
   );
   assert.doesNotMatch(
     app,
@@ -2070,7 +2069,7 @@ test("prompt mode exposes optional enhancement text and appends it to submitted 
   assert.match(app, /promptEnhanceToggle:\s*document\.querySelector\("#promptEnhanceToggle"\)/);
   assert.match(app, /function buildPromptModePrompt\(\) \{[\s\S]*state\.promptEnhanceEnabled[\s\S]*refs\.promptEnhanceInput/);
   assert.match(app, /prompt:\s*buildPromptModePrompt\(\),/);
-  assert.match(app, /refs\.promptEnhanceToggle\.addEventListener\("click", togglePromptEnhanceMode\);/);
+  assert.match(app, /refs\.promptEnhanceToggle\.addEventListener\("click", \(\) => \{\s*togglePromptEnhanceMode\(\);\s*savePromptDraft\(\);/);
   assert.match(app, /refs\.promptEnhanceInput\.addEventListener\("keydown", handlePromptGenerationShortcut\);/);
 });
 
@@ -2325,7 +2324,7 @@ test("prompt agent opens from global navigation without adding another view tab"
   assert.doesNotMatch(html, /data-view-tab="prompt-agent"/);
   assert.match(styles, /\.prompt-agent-modal\s*\{[\s\S]*position:\s*fixed;/);
   assert.match(app, /requestTextModel\(fetch, "\/api\/prompt-agent\/analyze"/);
-  assert.match(app, /refs\.promptInput\.value = promptText;/);
+  assert.match(app, /setPromptDraftText\(promptText\);/);
   assert.match(app, /loadPromptAgentHistory/);
 });
 
@@ -2335,7 +2334,7 @@ test("top navigation groups functions into an Apple-style global mega menu", asy
   const app = await readFile(appPath, "utf8");
   const createMenu = html.match(/data-nav-section="create"[\s\S]*?(?=<div class="nav-item" data-nav-section="assets")/)?.[0] || "";
   const assetsMenu = html.match(/data-nav-section="assets"[\s\S]*?(?=<div class="nav-item" data-nav-section="settings")/)?.[0] || "";
-  const settingsMenu = html.match(/data-nav-section="settings"[\s\S]*?(?=<\/div>\s*<\/nav>)/)?.[0] || "";
+  const settingsMenu = html.match(/data-nav-section="settings"[\s\S]*?(?=<button class="header-button workbench-task-trigger")/)?.[0] || "";
 
   assert.match(html, /<nav class="primary-nav global-nav" aria-label="全局导航" data-ui-i18n-aria-label="globalNav">/);
   assert.doesNotMatch(html, /nav-region-label/);
@@ -2481,7 +2480,7 @@ test("theme language switch supports English from the config drawer", async () =
   );
   assert.doesNotMatch(html, /<label class="field ui-language-field">/);
   assert.doesNotMatch(html, /<details class="config-language-menu">/);
-  assert.match(html, /<h2 data-ui-i18n="configTitle">连接配置<\/h2>/);
+  assert.match(html, /<h2 id="configDrawerTitle" data-ui-i18n="configTitle">连接配置<\/h2>/);
   assert.match(html, /<button class="header-button" id="closeConfigButton" type="button" data-ui-i18n="close">关闭<\/button>/);
   assert.match(html, /<span data-ui-i18n="routeMode">路由模式<\/span>/);
   assert.match(html, /<button class="mega-menu-action" id="themeNavAction" type="button" data-nav-action="theme" data-ui-i18n="themeMenu">主题颜色<\/button>/);
@@ -2930,12 +2929,12 @@ test("reference orchestration analysis is a separate studio mode outside prompt 
   assert.match(app, /registerReferenceAnalysisGenerationKey\(makeJobPreviewKey\(job\.id\)\);/);
   assert.match(app, /refs\.referenceAnalysisGenerateButton\.disabled =\s*!promptText \|\| preparingReference;/);
   assert.doesNotMatch(app, /refs\.referenceAnalysisGenerateButton\.disabled =[\s\S]*getQueuedJobCount\(\) >= getMaxQueuedJobCount\(\);/);
-  assert.match(app, /if \(job\.mode === "reference-analysis"\) \{[\s\S]*state\.referenceAnalysis\.previewKey = makeGalleryPreviewKey\(payload\.item\.filename\);/);
-  assert.match(app, /if \(job\.mode === "reference-analysis"\) \{[\s\S]*payload\.item\.mode = "reference-analysis";[\s\S]*storeReferenceAnalysisGenerationItem\(payload\.item\);[\s\S]*replaceReferenceAnalysisGenerationKey\(makeJobPreviewKey\(job\.id\), makeGalleryPreviewKey\(payload\.item\.filename\)\);/);
+  assert.match(app, /if \(state\.referenceAnalysis\.previewKey === taskPreviewKey\) \{\s*state\.referenceAnalysis\.previewKey = savedPreviewKey;/);
+  assert.match(app, /if \(job\.mode === "reference-analysis"\) \{[\s\S]*payload\.item\.mode = "reference-analysis";[\s\S]*storeReferenceAnalysisGenerationItem\(payload\.item\);[\s\S]*replaceReferenceAnalysisGenerationKey\(taskPreviewKey, savedPreviewKey\);/);
   assert.match(app, /async function deleteGalleryItem\(item\) \{[\s\S]*preserveReferenceAnalysisGenerationItemForDelete\(item\),[\s\S]*preserveImageDecompositionGenerationItemForDelete\(item\),[\s\S]*state\.gallery = state\.gallery\.filter/);
   assert.match(app, /async function clearHistory\(\) \{[\s\S]*state\.gallery\.flatMap\(\(item\) => \[[\s\S]*preserveReferenceAnalysisGenerationItemForDelete\(item\),[\s\S]*preserveImageDecompositionGenerationItemForDelete\(item\),[\s\S]*state\.gallery = \[\];/);
   const referenceApplyBody =
-    app.match(/function applyReferenceAnalysisPrompt\(index\) \{[\s\S]*?\r?\n\}\r?\n\r?\nfunction mapPromptAgentPrompt/)?.[0] || "";
+    app.match(/function applyReferenceAnalysisPrompt\(index\) \{[\s\S]*?\r?\n\}/)?.[0] || "";
   assert.match(referenceApplyBody, /state\.referenceAnalysis\.selectedPrompt = promptText;/);
   assert.match(referenceApplyBody, /if \(state\.referenceAnalysis\.autoCollapseOnApply\) \{[\s\S]*state\.referenceAnalysis\.collapsed = true;/);
   assert.match(referenceApplyBody, /renderReferenceAnalysis\(\);/);
@@ -2958,13 +2957,13 @@ test("reference orchestration analysis is a separate studio mode outside prompt 
 test("direct prompt applications keep reference analysis independent", async () => {
   const app = await readFile(appPath, "utf8");
   const referenceApplyBody =
-    app.match(/function applyReferenceAnalysisPrompt\(index\) \{[\s\S]*?\r?\n\}\r?\n\r?\nfunction mapPromptAgentPrompt/)?.[0] || "";
+    app.match(/function applyReferenceAnalysisPrompt\(index\) \{[\s\S]*?\r?\n\}/)?.[0] || "";
 
-  assert.match(app, /function applyPromptTemplate\(templateId = ""\) \{[\s\S]*refs\.promptInput\.value = prompt;[\s\S]*updatePromptCounter\(\);/);
+  assert.match(app, /function applyPromptTemplate\(templateId = ""\) \{[^]*?setPromptDraftText\(prompt\);/);
   assert.match(referenceApplyBody, /state\.referenceAnalysis\.selectedPrompt = promptText;[\s\S]*if \(state\.referenceAnalysis\.autoCollapseOnApply\) \{[\s\S]*state\.referenceAnalysis\.collapsed = true;[\s\S]*renderReferenceAnalysis\(\);/);
-  assert.doesNotMatch(referenceApplyBody, /refs\.promptInput\.value|updatePromptCounter\(\)|setActiveView\("studio"\)|refs\.promptInput\.focus/);
+  assert.doesNotMatch(referenceApplyBody, /setPromptDraftText|refs\.promptInput\.value|updatePromptCounter\(\)|setActiveView\("studio"\)|refs\.promptInput\.focus/);
   assert.doesNotMatch(referenceApplyBody, /currentPrompt|includes\(promptText\)|`\\$\\{currentPrompt\\}\\n\\n\\$\\{promptText\\}`/);
-  assert.match(app, /function mapPromptAgentPrompt\(itemId\) \{[\s\S]*refs\.promptInput\.value = promptText;[\s\S]*updatePromptCounter\(\);/);
+  assert.match(app, /function mapPromptAgentPrompt\(itemId\) \{[^]*?setPromptDraftText\(promptText\);/);
 });
 
 test("studio error surfaces compact long upstream HTTP failures before rendering", async () => {
@@ -2992,14 +2991,14 @@ test("floating workbench surfaces capture and restore focus", async () => {
 
   assert.match(app, /const overlayFocusTriggers = new Map\(\);/);
   assert.match(app, /function captureOverlayTrigger\(name\) \{/);
-  assert.match(app, /function focusOverlayTarget\(target\) \{/);
+  assert.match(app, /function focusOverlayTarget\(\.\.\.targets\) \{/);
   assert.match(app, /function restoreOverlayTriggerFocus\(name\) \{/);
   assert.match(app, /function setPromptAgentOpen\(open, \{ restoreFocus = true \} = \{\}\) \{/);
-  assert.match(app, /if \(open\) \{[\s\S]*captureOverlayTrigger\("config"\);[\s\S]*focusOverlayTarget\(refs\.closeConfigButton\);/);
-  assert.match(app, /else \{[\s\S]*restoreOverlayTriggerFocus\("config"\);[\s\S]*\}/);
-  assert.match(app, /if \(open\) \{[\s\S]*captureOverlayTrigger\("prompt-agent"\);[\s\S]*focusOverlayTarget\(refs\.promptAgentCloseButton\);/);
-  assert.match(app, /else if \(restoreFocus\) \{[\s\S]*restoreOverlayTriggerFocus\("prompt-agent"\);[\s\S]*\}/);
-  assert.match(app, /setPromptAgentOpen\(false, \{ restoreFocus: false \}\);[\s\S]*refs\.promptInput\.focus\(\);/);
+  assert.match(app, /if \(open && !wasOpen\) captureOverlayTrigger\("config"\);[^]*?focusOverlayTarget\(refs\.closeConfigButton\);/);
+  assert.match(app, /else if \(wasOpen\) \{\s*restoreOverlayTriggerFocus\("config"\);/);
+  assert.match(app, /if \(open && !wasOpen\) captureOverlayTrigger\("prompt-agent"\);[^]*?focusOverlayTarget\(refs\.promptAgentCloseButton\);/);
+  assert.match(app, /else if \(wasOpen && restoreFocus\) \{\s*restoreOverlayTriggerFocus\("prompt-agent"\);/);
+  assert.match(app, /setPromptAgentOpen\(false, \{ restoreFocus: false \}\);[^]*?focusOverlayTarget\(refs\.promptInput\);/);
   assert.match(app, /captureOverlayTrigger\("lightbox"\);[\s\S]*setLightboxOpen\(true\);[\s\S]*focusOverlayTarget\(refs\.lightboxClose\);/);
   assert.match(app, /setLightboxOpen\(false\);[\s\S]*restoreOverlayTriggerFocus\("lightbox"\);/);
 });
@@ -3604,10 +3603,10 @@ test("studio columns use synchronized desktop height so wide screens do not leav
   assert.match(app, /const availableHeight = Math\.max\(320,\s*Math\.floor\(Math\.max\(1,\s*Math\.round\(window\.visualViewport\?\.height \|\| window\.innerHeight\)\) - viewRootRect\.top - WORKSPACE_BOTTOM_GAP_PX\)\);/);
 });
 
-test("generation task refresh tolerates older servers without the task endpoint", async () => {
+test("generation task refresh preserves snapshots when an older server lacks the endpoint", async () => {
   const app = await readFile(appPath, "utf8");
 
-  assert.match(app, /if \(response\.status === 404\) \{[\s\S]*applyGenerationTaskSnapshots\(\[\], \{ render \}\);[\s\S]*return;/);
+  assert.match(app, /if \(response\.status === 404\) \{\s*workbenchTaskSyncFailed = true;\s*return;\s*\}/);
   assert.match(app, /throw new Error\("读取生成任务失败"\);/);
 });
 
@@ -4506,7 +4505,7 @@ test("creation mode is a separate studio view with isolated state and routes", a
   assert.match(app, /view === "creation" \? "#creation"/);
   assert.match(app, /fetch\("\/api\/creation\/plan"/);
   assert.match(queueModule, /fetchImpl\("\/api\/creation\/generate"/);
-  assert.match(app, /fetch\("\/api\/creation\/sets"/);
+  assert.match(await readFile(creationRecordBrowserPath, "utf8"), /request\(`\/api\/creation\/records\?\$\{params\}`\)/);
   assert.match(app, /creationPlanButton: document\.querySelector\("#creationPlanButton"\)/);
   assert.doesNotMatch(app, /creationPlanMeta: document\.querySelector\("#creationPlanMeta"\)/);
   assert.match(app, /creationProductNameInput: document\.querySelector\("#creationProductNameInput"\)/);
@@ -4624,7 +4623,10 @@ test("creation mode has product references without a separate style-reference mo
   assert.match(styles, /\.creation-reference-role option\s*\{[\s\S]*background:\s*var\(--bg-soft\);[\s\S]*color:\s*var\(--text\);/);
   assert.match(styles, /#creationProductNameInput\s*\{[\s\S]*height:\s*44px;/);
   assert.match(styles, /#creationProductDescriptionInput\s*\{[\s\S]*height:\s*72px;/);
-  assert.match(styles, /#creationProductDescriptionInput\s*\{[\s\S]*overflow-y:\s*hidden;[\s\S]*resize:\s*vertical;/);
+  assert.match(styles, /#creationProductDescriptionInput\s*\{[^}]*overflow-y:\s*auto;[^}]*resize:\s*vertical;/);
+  const productDescription = readCssRule(styles, "#creationProductDescriptionInput");
+  assert.match(productDescription, /scrollbar-width:\s*none;/);
+  assert.match(productDescription, /overscroll-behavior-y:\s*contain;/);
   assert.doesNotMatch(styles, /#creationSellingPointsInput|#creationDimensionSpecsInput/);
   assert.match(styles, /\.creation-reference-analysis-actions\s*\{[\s\S]*border:\s*1px solid color-mix\(in srgb, var\(--accent\) 18%, var\(--border\)\);[\s\S]*background:[\s\S]*linear-gradient\(135deg, color-mix\(in srgb, var\(--accent\) 10%, transparent\), color-mix\(in srgb, var\(--success\) 8%, transparent\)\)/);
   assert.match(styles, /\.creation-reference-analysis-actions \.reference-analysis-button\s*\{[\s\S]*background:[\s\S]*color-mix\(in srgb, var\(--accent\) 18%, var\(--control-bg\)\)/);
@@ -4750,9 +4752,9 @@ test("creation mode has product references without a separate style-reference mo
   assert.match(app, /creationIndustryTemplateSearchInput: document\.querySelector\("#creationIndustryTemplateSearchInput"\)/);
   assert.match(app, /creationCategoryTemplatesModule:\s*null/);
   assert.match(app, /async function loadCreationCategoryTemplatesModule\(\) \{/);
-  assert.match(app, /const CREATION_CATEGORY_TEMPLATE_MODULE_URL = "\/lib\/creation-category-templates\.mjs\?v=20261026-category-focus-1";/);
+  assert.match(app, /const CREATION_CATEGORY_TEMPLATE_MODULE_URL = "\/lib\/creation-category-templates\.mjs\?v=20261121-shein-categories";/);
   assert.match(app, /import\(CREATION_CATEGORY_TEMPLATE_MODULE_URL\)/);
-  assert.doesNotMatch(app, /from "\/lib\/creation-category-templates\.mjs\?v=20261026-category-focus-1"/);
+  assert.doesNotMatch(app, /from "\/lib\/creation-category-templates\.mjs\?v=20261121-shein-categories"/);
   assert.match(app, /creationReferenceInput: document\.querySelector\("#creationReferenceInput"\)/);
   assert.match(app, /creationRoleGrid: document\.querySelector\("#creationRoleGrid"\)/);
   assert.match(app, /creationRoleCount: document\.querySelector\("#creationRoleCount"\)/);
@@ -4779,13 +4781,13 @@ test("creation mode has product references without a separate style-reference mo
   assert.match(app, /3-scene\|scene\|适用多场景图/);
   assert.match(app, /4-multi-angle\|multi-angle\|多角度产品展示图/);
   assert.match(app, /5-atmosphere\|atmosphere\|商业 CG 渲染图/);
-  assert.match(app, /5-atmosphere\|atmosphere\|商业 CG 渲染图\|干净白底的无字商业 CG，重构来源支持的姿态、视角与完整商品组合/);
+  assert.match(app, /5-atmosphere\|atmosphere\|商业 CG 渲染图\|与商品用途匹配背景的无字商业 CG，重构来源支持的姿态、视角与完整商品组合/);
   assert.match(app, /6-product-detail\|product-detail\|产品细节特写图/);
   assert.match(app, /7-brand-story\|brand-story\|品牌质感\/礼品价值图/);
   assert.match(app, /7-brand-story\|brand-story\|品牌质感\/礼品价值图\|用真实拥有或使用瞬间体现品牌气质/);
   assert.match(app, /8-size-capacity-fit\|size-capacity-fit\|尺寸容量适配图/);
   assert.match(app, /9-effect-comparison\|effect-comparison\|功能效果渲染图/);
-  assert.match(app, /9-effect-comparison\|effect-comparison\|功能效果渲染图\|干净白底，重新安排来源支持的动作、视角与空间作用，以完整商品、有据光效/);
+  assert.match(app, /9-effect-comparison\|effect-comparison\|功能效果渲染图\|选择能衬托商品功能的背景，重新安排来源支持的动作、视角与空间作用，以完整商品、有据光效/);
   assert.match(app, /10-scene-fit-1\|scene-fit-1\|场景适配图一/);
   assert.match(app, /11-scene-fit-2\|scene-fit-2\|场景适配图二/);
   assert.match(app, /12-accessory-gift\|accessory-gift\|到手清单\/配件图/);
@@ -4927,12 +4929,11 @@ test("creation mode has product references without a separate style-reference mo
   assert.doesNotMatch(app, /const CREATION_INDUSTRY_TEMPLATE_HINTS = \{/);
   assert.match(app, /const CREATION_INDUSTRY_TEMPLATE_LEVEL_LABELS = \[/);
   assert.match(app, /function getCreationIndustryTemplateLevelOptions\(/);
-  assert.match(app, /categoryPath: getCreationIndustryTemplateLevelPath\(level, name, browserPath\)/);
-  assert.match(app, /function getCreationIndustryTemplateLevelPath\(level, name, browserPath = state\.creationIndustryTemplateBrowser\) \{/);
-  assert.match(app, /\[browserPath\.level1, name\]\.filter\(Boolean\)\.join\(" > "\)/);
-  assert.match(app, /\[browserPath\.level1, browserPath\.level2, name\]\.filter\(Boolean\)\.join\(" > "\)/);
+  assert.match(app, /getCreationCategoryChildren\(state\.creationIndustryTemplateBrowser\.parentId\)/);
+  assert.match(app, /node\.isLeaf \? normalizeCreationIndustryTemplate\(node\.id\) : null/);
+  assert.match(app, /button\.dataset\.creationIndustryCategoryId = id;/);
   assert.match(app, /function createCreationIndustryTemplateButton\(\{\s*categoryPath = ""/);
-  assert.match(app, /button\.title = \[name, metaText\]\.filter\(Boolean\)\.join\(" · "\)/);
+  assert.match(app, /button\.title = \[label, metaText\]\.filter\(Boolean\)\.join\(" · "\)/);
   assert.match(app, /function getCreationIndustryTemplateActiveLevel\(/);
   assert.match(app, /function focusCreationIndustryTemplateBrowserOnSelectedTemplate\(\) \{/);
   const focusTemplateStart = app.indexOf("function focusCreationIndustryTemplateBrowserOnSelectedTemplate()");
@@ -4945,8 +4946,8 @@ test("creation mode has product references without a separate style-reference mo
   assert.match(app, /function renderCreationIndustryTemplateSearchResults\(/);
   assert.match(app, /function renderCreationIndustryTemplateBrowser\(\) \{/);
   assert.match(app, /searchCreationIndustryTemplates\(query, \{ limit: 48, includeBase: false \}\)/);
-  assert.match(app, /metaText = template\.categoryPath \|\| template\.code \|\| "";/);
-  assert.match(app, /button\.append\(title, meta\);/);
+  assert.match(app, /categoryPath === label \? "" : categoryPath/);
+  assert.match(app, /hasDuplicateName \? "ID " \+ id : ""/);
   assert.doesNotMatch(app, /meta\.textContent = `\$\{template\.code\} \//);
   assert.doesNotMatch(app, /个四级类目/);
   assert.match(app, /currentTemplate\.value && currentTemplate\.value !== "general"/);
@@ -5649,11 +5650,11 @@ test("creation mode uploads prepared reference images for generation and repair"
   );
   assert.match(app, /function getCreationReferenceGenerationFile\(item\) \{\s*return item\?\.generationFile \|\| item\?\.file;/);
   assert.match(app, /async function ensureCreationReferenceGenerationFilesReady\(\) \{[\s\S]*syncCreationReferenceGenerationCompressionProfiles\(\);/);
-  assert.match(app, /startCreationGeneration[\s\S]*await ensureCreationReferenceGenerationFilesReady\(\);[\s\S]*const generationFormData = buildCreationFormData\(\);/);
+  assert.match(app, /const generationFormData = buildCreationFormData\(\{ includeReferenceFiles: false, requestOptions \}\);[\s\S]*const referenceFiles = await ensureCreationReferenceGenerationFilesReady\(\);[\s\S]*generationFormData\.append\("referenceImages", file\)/);
   assert.match(app, /function getCreationQueueJobForSet\(set = \{\}\) \{/);
   assert.match(app, /async function runCreationQueuedRepairRequest\(queueJob, \{ itemId = "", scope = "incomplete", set, autoRepair = false \} = \{\}\) \{/);
   assert.match(app, /async function runCreationRepairRequest[\s\S]*queueJob = getCreationQueueJobForSet\(currentSet\);[\s\S]*await runCreationQueuedRepairRequest\(queueJob, \{ itemId, scope, set: currentSet, autoRepair \}\);[\s\S]*return;/);
-  assert.match(app, /async function runCreationRepairRequest[\s\S]*shouldUseCreationRepairDraftFiles\(currentSet\)[\s\S]*await ensureCreationReferenceGenerationFilesReady\(\);[\s\S]*body: buildCreationRepairFormData/);
+  assert.match(app, /const body = buildCreationRepairFormData\(\{ itemId, scope, set: currentSet, autoRepair \}\);[\s\S]*shouldUseCreationRepairDraftFiles\(currentSet\)[\s\S]*await ensureCreationReferenceGenerationFilesReady\(\);[\s\S]*body\.append\("referenceImages", file\)/);
   assert.match(app, /repairCreationItems[\s\S]*const currentSet = getCreationRepairTargetSet\(\);[\s\S]*await runCreationRepairRequest\(\{ itemId, scope, set: currentSet \}\);/);
   assert.match(
     app,
@@ -5714,18 +5715,18 @@ test("asset record views include PPT records and Creation set records", async ()
   assert.match(app, /if \(window\.location\.hash === "#creation-record"\)/);
   assert.match(app, /function renderPptRecordView\(\) \{/);
   assert.match(app, /function renderCreationRecordView\(\) \{/);
-  assert.match(app, /function renderCreationRecordSetList\(filteredSets = filterCreationRecordSets\(\)\) \{/);
-  assert.match(app, /function filterCreationRecordSets\(\) \{/);
+  assert.match(app, /function renderCreationRecordSetList\(entry, selectedRow\) \{/);
+  assert.match(app, /function getCreationRecordPage\(\) \{/);
   assert.match(
     app,
     /function isCreationMissingAssetItem\(item = \{\}\) \{\s*return Boolean\(item\.missingAsset \|\| item\.missing_asset\);\s*\}/,
   );
   assert.match(app, /status\.textContent = getCreationItemStatusLabel\(item\);/);
-  assert.match(app, /placeholder\.textContent = \["missing", "failed"\]\.includes\(item\.status\)[\s\S]{0,80}"缺失"[\s\S]{0,220}isCreationMissingAssetItem\(item\)[\s\S]{0,160}"历史图片文件缺失，可一键补图"[\s\S]{0,160}"等待生成";/);
+  assert.match(app, /placeholder\.textContent = \["missing", "failed"\]\.includes\(item\.status\)\s*\? "缺失"\s*:\s*evidenceRequirement[\s\S]{0,350}: isCreationMissingAssetItem\(item\)\s*\? "历史图片文件缺失，可一键补图"\s*: "等待生成";/);
   assert.match(app, /缺少\$\{evidenceRequirement\.label\}，已跳过生成/);
   assert.match(app, /creation-card-missing-badge/);
   assert.match(styles, /\.creation-card-missing-badge\s*\{/);
-  assert.match(app, /renderCreationRecordArchiveDetail\(set\)[\s\S]*formatCreationReferenceRoleSummary\(set\.referenceImageRoles\)/);
+  assert.match(app, /renderCreationRecordArchiveDetail\(set, placeholder\)[\s\S]*formatCreationReferenceRoleSummary\(set\.referenceImageRoles\)/);
   assert.match(app, /function applyCreationSetToForm\(set\) \{/);
   assert.match(app, /function reuseCreationRecordSet\(\) \{/);
   assert.match(app, /function setCreationRecordFeedback\(message = "", kind = ""\) \{/);
@@ -5760,12 +5761,12 @@ test("asset record views include PPT records and Creation set records", async ()
   assert.match(app, /refs\.creationRecordCopyFullPathsButton\.addEventListener\("click",/);
   assert.match(app, /refs\.creationRecordRepairIncompleteButton\.addEventListener\("click",/);
   assert.match(app, /refs\.creationRecordRefreshButton\.addEventListener\("click",/);
-  assert.match(app, /function refreshCreationRecordSets\(\) \{/);
+  assert.match(app, /creationRecordBrowser\.refresh\(key, \{ more \}\)/);
   assert.match(app, /if \(view === "creation-record"\) \{[\s\S]*refreshCreationRecordSets\(\);[\s\S]*\}/);
-  assert.match(app, /fetch\("\/api\/creation\/sets", \{\s*cache: "no-store"/);
+  assert.match(await readFile(creationRecordBrowserPath, "utf8"), /fetchImpl\(path, \{ cache: "no-store"/);
   assert.match(app, /refs\.creationRecordSetList\.addEventListener\("click",[\s\S]*target\.closest\("\[data-creation-record-set-id\]"\)/);
   assert.match(app, /state\.ppt\.decks = Array\.isArray\(payload\) \? payload : \[\];[\s\S]*renderPptRecordView\(\);/);
-  assert.match(app, /state\.creation\.sets = nextSets;[\s\S]*renderCreationRecordView\(\);/);
+  assert.match(app, /creationRecordBrowser\.getList\(getCreationRecordListFilterSignature\(\)\)/);
   assert.match(app, /applyCreationSetToForm\(selectedSet\);[\s\S]*state\.creation\.currentSet = normalizeCreationSetForView\(selectedSet\);[\s\S]*setActiveView\("creation"\);/);
   assert.match(app, /refs\.creationProductNameInput\.value = normalized\.productName \|\| "";/);
   assert.match(app, /function formatCreationProductDetails\(set = \{\}\) \{[\s\S]*set\.productDescription,[\s\S]*set\.dimensionSpecs[\s\S]*\.join\("\\n"\)/);
@@ -5905,7 +5906,7 @@ test("creation records support current selected and filtered deletion with an ap
   assert.match(html, /id="creationRecordDeleteConfirmButton"[^>]*>确认删除<\/button>/);
   assert.match(app, /from "\/lib\/creation-record-delete\.mjs\?v=20260722-creation-record-delete-flow-1"/);
   assert.match(recordListView, /checkbox\.dataset\.creationRecordSelectSetId = setId;/);
-  assert.match(app, /getCreationRecordDeleteTargets\(\{/);
+  assert.match(app, /creationRecordBrowser\.targets\(key, options\)/);
   assert.match(app, /fetch\("\/api\/creation\/sets\/delete", \{/);
   assert.match(app, /method: "POST"/);
   assert.match(app, /state\.creation\.currentSet\?\.setId/);
@@ -5968,10 +5969,11 @@ test("creation records keep the desktop list and image Listing workspace visible
 });
 
 test("creation records combine keyword and created-time filters across actions", async () => {
-  const [html, app, styles] = await Promise.all([
+  const [html, app, styles, index] = await Promise.all([
     readFile(indexPath, "utf8"),
     readFile(appPath, "utf8"),
     readFile(stylesPath, "utf8"),
+    readFile(new URL("../lib/creation-record-index.mjs", import.meta.url), "utf8"),
   ]);
 
   assert.match(html, /id="creationRecordTimeFilters"[^>]*aria-label="套图记录筛选"/);
@@ -5981,19 +5983,16 @@ test("creation records combine keyword and created-time filters across actions",
   assert.match(app, /recordTimeFilter:\s*"all"/);
   assert.match(app, /recordDateFilter:\s*""/);
   assert.match(app, /recordFailureFilter:\s*"all"/);
-  assert.match(app, /function getCreationRecordKeywordMatchedSets\(\) \{/);
-  assert.match(app, /filterCreationRecordSetsByTime\(/);
-  assert.match(app, /filterCreationRecordSetsByFailure\(/);
+  assert.match(index, /filterCreationRecordSetsByTime\(/);
+  assert.match(index, /filterCreationRecordSetsByFailure\(/);
   assert.match(app, /failureButton\.dataset\.creationRecordSevereFailureFilter\s*=\s*"true"/);
-  assert.match(app, /from "\/lib\/creation-record-list-model\.mjs(?:\?[^\"]+)?";/);
-  assert.match(app, /const listModel = buildCreationRecordListModel\(filteredSets, \{/);
-  assert.match(app, /refs\.creationRecordLoadMoreButton\?\.addEventListener\("click", \(\) => \{[\s\S]*loadMoreCreationRecordListState\([\s\S]*renderCreationRecordView\(\);[\s\S]*\}\);/);
-  assert.match(app, /buildCreationRecordTimeFilterOptions\(/);
-  assert.match(app, /const isActive = option\.value === filters\.window;/);
-  assert.match(app, /button\.setAttribute\("aria-pressed", String\(isActive\)\)/);
+  assert.match(app, /from "\/lib\/creation-record-browser\.mjs(?:\?[^\"]+)?";/);
+  assert.match(app, /creationRecordLoadMoreButton\?\.addEventListener\("click", \(\) => refreshCreationRecordSets\(\{ more: true \}\)\)/);
+  assert.match(index, /buildCreationRecordTimeFilterOptions\(/);
+  assert.match(app, /button\.setAttribute\("aria-pressed", String\(option\.value === filters\.window\)\)/);
   assert.match(app, /function hasCreationRecordActiveFilters\(\) \{/);
   assert.match(app, /function getCreationRecordFilterLabel\(\) \{/);
-  assert.match(app, /hasFilter:\s*hasCreationRecordActiveFilters\(\)/);
+  assert.match(app, /mode === "filtered" && !hasCreationRecordActiveFilters\(\)/);
   assert.match(app, /filterLabel:\s*getCreationRecordFilterLabel\(\)/);
   assert.match(app, /refs\.creationRecordDateInput\.addEventListener\("input",/);
   assert.match(app, /refs\.creationRecordResetFiltersButton\.addEventListener\("click",/);
@@ -6062,7 +6061,7 @@ test("creation mode exposes listing agent controls and record listing drafts", a
   assert.match(app, /function getCreationInlineListingRefs\(\) \{/);
   assert.match(app, /createCreationListingController\(\{/);
   assert.match(app, /renderCurrentView: renderCreationView,/);
-  assert.match(app, /getListingLabel: getCreationRecordListingMetaLabel,/);
+  assert.match(app, /getListingLabel: \(set\) => set\.hasListing \? "Listing" : "",/);
   assert.match(recordListView, /const listingLabel = cleanString\(getListingLabel\?\.\(set\)\);/);
   assert.match(app, /creationRecordArchiveDetail\.insertBefore\(refs\.creationRecordGenerateListingsButton, detailToggle\)/);
   assert.match(recordListView, /metaRow\.className = "creation-record-meta-row";/);

@@ -4,7 +4,6 @@ import { buildCreationPlan, buildCreationSubmittedPlan } from "../lib/creation-p
 import { applyCreationMarketingPlan, buildCreationMarketingContext } from "../lib/creation-marketing-plan.mjs";
 import { auditCreationMarketingQuality, finalizeCreationMarketingQuality } from "../lib/creation-marketing-quality.mjs";
 import { requestCreationMarketingPlan } from "../lib/creation-marketing-agent.mjs";
-import { selectCreationRepairItems } from "../lib/creation-repair.mjs";
 import { marketingPlanFixture } from "./fixtures/creation-marketing-plan.mjs";
 
 function dimensions(count = 6) {
@@ -27,11 +26,11 @@ test("dimension and specification cards share a maximum of two similar alternati
   const plan = apply(dimensions());
   assert.deepEqual(duplicates(plan).map((issue) => issue.itemId), ["ai-5", "ai-6"]);
   const final = finalizeCreationMarketingQuality(plan, auditCreationMarketingQuality(plan));
-  assert.equal(final.imageCount, 4);
-  assert.equal(final.pendingAdjustmentCount, 2);
+  assert.equal(final.imageCount, 6);
+  assert.equal(final.pendingAdjustmentCount, 0);
   assert.equal(final.items.length, 6);
   assert.ok(final.items.slice(2, 4).every((item) => item.enabled));
-  assert.ok(final.items.slice(4).every((item) => item.evidenceBlocked));
+  assert.ok(final.items.slice(4).every((item) => item.enabled && !item.evidenceBlocked));
 });
 
 test("two static alternatives remain available without a hard duplicate block", () => {
@@ -107,32 +106,16 @@ test("planning communicates the limit and avoids copying the source scene", () =
   assert.ok(apply(fixture).items[3].prompt.includes("SCENE DIRECTION:"));
 });
 
-for (const repaired of [true, false]) {
-  test("repeat overflow " + (repaired ? "repairs only surplus images" : "stays blocked through freezing and explicit repair"), async () => {
-    const fixture = dimensions();
-    let calls = 0;
-    const plan = await requestCreationMarketingPlan({ input: fixture.input, referenceImages, config, fetchImpl: async (_url, init) => {
-      calls += 1;
-      if (calls === 1) return Response.json({ output_text: JSON.stringify(fixture.payload) });
-      const context = JSON.parse(JSON.parse(init.body).input[0].content[1].text);
-      assert.deepEqual(context.repair_request.target_item_ids, ["ai-5", "ai-6"]);
-      assert.equal(context.repair_request.accepted_items.length, 4);
-      const items = structuredClone(fixture.payload.items.slice(4));
-      if (repaired) for (const [index, item] of items.entries()) {
-        item.image_type = "detail-macro";
-        item.prompt = "特写观察" + (index ? "指尖开口" : "腕口缝线") + "的真实结构，不添加功能或参数。";
-        Object.assign(item.creative_brief, { action: index ? "查看露指开口" : "查看外部接缝", framing: index ? "指尖开口局部微距" : "腕口缝线局部微距", evidence_focus: index ? "露指结构" : "接缝做工", visual_form: "macro-evidence" });
-      }
-      return Response.json({ output_text: JSON.stringify({ suite_strategy: fixture.payload.suite_strategy, items }) });
-    } });
-    assert.equal(calls, repaired ? 2 : 3);
-    assert.equal(plan.imageCount, repaired ? 6 : 4);
-    assert.equal(plan.pendingAdjustmentCount, repaired ? 0 : 2);
-    const frozen = buildCreationSubmittedPlan({ effectivePlan: JSON.stringify(plan) });
-    assert.deepEqual(frozen.items.map((item) => item.prompt), plan.items.map((item) => item.prompt));
-    if (!repaired) for (const item of frozen.items.slice(4)) {
-      assert.ok(item.evidenceBlocked);
-      assert.deepEqual(selectCreationRepairItems({ items: [item] }, { itemId: item.itemId }), []);
-    }
-  });
-}
+test("similar dimensional alternatives reach the queue together", async () => {
+  const fixture = dimensions();
+  let calls = 0;
+  const plan = await requestCreationMarketingPlan({ input: fixture.input, referenceImages, config, fetchImpl: async () => {
+    calls += 1;
+    return Response.json({ output_text: JSON.stringify(fixture.payload) });
+  } });
+  assert.equal(calls, 1);
+  assert.equal(plan.imageCount, 6);
+  const frozen = buildCreationSubmittedPlan({ effectivePlan: JSON.stringify(plan) });
+  assert.ok(frozen.items.every((item) => item.enabled && !item.evidenceBlocked));
+  assert.deepEqual(frozen.items.map((item) => item.prompt), plan.items.map((item) => item.prompt));
+});

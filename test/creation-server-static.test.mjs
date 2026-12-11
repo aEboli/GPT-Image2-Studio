@@ -87,7 +87,9 @@ test("creation record list responses are not cacheable", async () => {
   assert.match(server, /async function handleCreationSetsGet\(response\) \{/);
   assert.match(server, /function sendJson\(response, statusCode, payload, headers = \{\}\) \{/);
   assert.match(server, /const sets = await creationSetStore\.listManifests\(\);/);
-  assert.match(server, /sendJson\(response, 200, sets\.map\(hydrateCreationListingDimensionsForRead\), \{\s*"Cache-Control": "no-store"/);
+  assert.match(server, /response\.writeHead\(200, \{\s*"Content-Type": "application\/json; charset=utf-8",\s*"Cache-Control": "no-store",\s*"X-Creation-Sets-Format": "json-array-lines"/);
+  assert.match(server, /JSON\.stringify\(hydrateCreationListingDimensionsForRead\(set\)\)/);
+  assert.match(server, /await pipeline\(serializeSets\(\), response\)/);
 });
 
 test("local static assets revalidate instead of being downloaded from scratch", async () => {
@@ -398,8 +400,8 @@ test("local creation generation has no removed style-reference request path", as
   assert.doesNotMatch(server, /appendCreationItemLogoReference|appendCreationLogoReference/);
   assert.doesNotMatch(generateHandler, /logoImage|logoOptions/);
   assert.doesNotMatch(repairHandler, /logoImage|logoOptions/);
-  assert.match(generateHandler, /buildCreationItemGenerationPrompt\(item\.prompt,\s*itemGenerationParameters,\s*item\)/);
-  assert.match(repairHandler, /buildCreationItemGenerationPrompt\(repairItem\.prompt,\s*itemGenerationParameters,\s*repairItem\)/);
+  assert.match(generateHandler, /buildCreationItemGenerationPrompt\(item\.prompt,\s*itemGenerationParameters,\s*item,\s*\{\s*hasReferenceImages: itemReferenceImages\.length > 0,/);
+  assert.match(repairHandler, /buildCreationItemGenerationPrompt\(repairItem\.prompt,\s*itemGenerationParameters,\s*repairItem,\s*\{\s*hasReferenceImages: itemReferenceImages\.length > 0,/);
 });
 
 test("local creation generation passes SKU subjects through planning", async () => {
@@ -621,12 +623,13 @@ test("local creation generation accepts reference role metadata", async () => {
 
 test("local creation reference analysis has an independent route and does not write prompt history", async () => {
   const server = await readFile(serverPath, "utf8");
-  const handler = server.match(/async function handleCreationReferenceAnalyze[\s\S]*?\r?\n}\r?\n\r?\nasync function handleCreationGenerate/)?.[0] || "";
+  const handler = server.match(/function prepareCreationReferenceAnalysis[\s\S]*?\r?\nconst marketingPlanRequests/)?.[0] || "";
   assert.match(server, /CREATION_REFERENCE_ANALYSIS_MODE/);
   assert.match(server, /async function handleCreationReferenceAnalyze/);
   assert.match(server, /url\.pathname === "\/api\/creation\/reference\/analyze"/);
+  assert.match(handler, /await analyzeCreationReferences\(/);
   assert.match(handler, /requestPromptAgentAnalysis/);
-  assert.match(handler, /formData\.get\("platformLabel"\)/);
+  assert.match(handler, /input\.platformLabel/);
   assert.match(handler, /normalizeCreationPlatform/);
   assert.match(handler, /contextPrompt:/);
   assert.match(handler, /normalizeCreationReferenceAnalysis/);
@@ -641,9 +644,12 @@ test("generic prompt agent routes do not inject Creation Mode context", async ()
 
 test("local creation reference analysis preserves the selected effort and configured default", async () => {
   const server = await readFile(serverPath, "utf8");
-  const localHandler = server.match(/async function handleCreationReferenceAnalyze[\s\S]*?\r?\n}\r?\n\r?\nasync function handleCreationPlan/)?.[0] || "";
+  const localHandler = server.match(/function prepareCreationReferenceAnalysis[\s\S]*?\r?\nconst marketingPlanRequests/)?.[0] || "";
   assert.doesNotMatch(server, /const CREATION_REFERENCE_ANALYSIS_REASONING_EFFORT = "low";/);
-  assert.match(localHandler, /formData\.get\("reasoningEffort"\) \|\| config\.defaults\?\.reasoningEffort \|\| DEFAULT_REASONING_EFFORT/);
+  assert.match(localHandler, /reasoningFallback = DEFAULT_REASONING_EFFORT/);
+  assert.match(localHandler, /normalizeReasoningEffort\(input\.reasoningEffort \|\| reasoningFallback\)/);
+  assert.match(localHandler, /prepareCreationReferenceAnalysis\(Object\.fromEntries\(formData\), config\.defaults\?\.reasoningEffort\)/);
+  assert.match(localHandler, /reasoningEffort: analysisInput\.reasoningEffort/);
 });
 
 test("local creation generation accepts selected creation roles", async () => {
@@ -666,7 +672,8 @@ test("local creation plan preview exposes an independent route and shared overri
   assert.match(previewHandler, /dimensionUnitMode:\s*formData\.get\("dimensionUnitMode"\)/);
   assert.match(previewHandler, /formData\.get\("planOverrides"\)/);
   assert.match(previewHandler, /sendJson\(response,\s*200,\s*\{\s*ok:\s*true,\s*plan/);
-  assert.match(previewHandler, /if \(isCreationAiMarketingEnabled\(formData\.get\("aiMarketingEnabled"\)\)/);
+  assert.match(previewHandler, /const aiMarketingEnabled = isCreationAiMarketingEnabled\(formData\.get\("aiMarketingEnabled"\)\)/);
+  assert.match(previewHandler, /if \(aiMarketingEnabled && Number\(formData\.get\("imageCount"\)\) > 0\)/);
   assert.match(previewHandler, /requestSharedCreationMarketingPlan\(/);
   assert.match(generateHandler, /dimensionSpecs:\s*formData\.get\("dimensionSpecs"\)/);
   assert.match(generateHandler, /dimensionUnitMode:\s*formData\.get\("dimensionUnitMode"\)/);

@@ -994,6 +994,7 @@ export function resolveCreationPlatformPlan(input = {}) {
   slots = applySetOverrides(slots, setOverrides, { profile, warnings, preserveOrder: selectedRoles.length > 0 });
   slots = slots.map((slot, index) => selectedRoles[index] ? { ...slot, role: selectedRoles[index] } : slot);
   slots = applyItemOverrides(slots, itemOverrides, warnings);
+  if (setOverrides.imageCount === 0) slots = slots.map((slot) => ({ ...slot, enabled: false }));
   const referenceAudienceStrategy = getReferenceAnalysisAudienceStrategy(input.referenceAnalysis);
   const audienceStrategy = normalizeCreationAudienceStrategy(input.audienceStrategy || input.audience_strategy, { defaultSource: "user" });
   const effectiveAudienceStrategy = buildEffectiveAudienceStrategy(profile, uniqueStrings(categorySignals), referenceAudienceStrategy, audienceStrategy);

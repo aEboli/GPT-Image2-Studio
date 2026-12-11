@@ -795,22 +795,18 @@ test("platform V1 prompt requests evidence-backed value copy and Amazon-style bu
   assert.match(prompt, /Chinese counterparts.*same natural buyer-facing voice/i);
   assert.match(prompt, /exactly five bullets/i);
   assert.doesNotMatch(prompt, /start every fiveBullets item with PRODUCT TYPE/i);
-  assert.match(prompt, /Title value exception/i);
-  assert.match(prompt, /strongest differentiating selling point/i);
-  assert.match(prompt, /pain point or purchase concern/i);
-  assert.match(prompt, /Mandatory title value evidence/i);
+  assert.match(prompt, /core product keyword as early as possible/i);
+  assert.match(prompt, /strongest distinct attributes supported by Source JSON/i);
+  assert.match(prompt, /Title evidence for all title languages/i);
   assert.match(prompt, /Reflective finish stays visible in the supplied use context/i);
-  assert.match(prompt, /attribute-only title is invalid/i);
-  assert.match(prompt, /after the required product identity and value phrase, append 2-4/i);
-  assert.match(prompt, /different search or purchase decision point/i);
-  assert.match(prompt, /visible construction, visible components, shape, color, variant, quantity, or package facts/i);
-  assert.match(prompt, /platform hard character and byte limits are absolute/i);
-  assert.match(prompt, /recommended title range is a soft readability target/i);
-  assert.match(prompt, /do not shorten or remove the supplied selling point or its supported pain-point resolution/i);
+  assert.match(prompt, /distinctive construction, verified features, or relevant variant and pack facts/i);
+  assert.match(prompt, /hard character and UTF-8 byte limits in each title/i);
+  assert.match(prompt, /recommended range as readability guidance/i);
+  assert.match(prompt, /a short title that communicates the product identity and key differences is acceptable/i);
   assert.match(prompt, /do not repeat concepts, stack synonyms, or add generic filler/i);
-  assert.match(prompt, /same appended facts in the same order/i);
+  assert.match(prompt, /natural word order in each title language/i);
+  assert.match(prompt, /covered fingertip operates the screen/i);
   assert.match(prompt, /Never use objectionFocus as a title claim/i);
-  assert.match(prompt, /non-title fields follow the separate evidence-backed buyer-value rules/i);
   assert.doesNotMatch(prompt, /no public field or zhDisplay field may contain functional/i);
   assert.match(prompt, /Do not write gift/i);
   assert.doesNotMatch(prompt, /senior ecommerce Listing strategist/i);
@@ -3034,11 +3030,11 @@ test("Listing title cleanup removes compound part numbers and repairs identifier
   });
 
   assert.equal(draft.title, "Electric Minnow Lure");
-  assert.equal(draft.zhDisplay.title, "商品 电动米诺鱼饵");
+  assert.equal(draft.zhDisplay.title, "商品");
   assert.doesNotMatch([draft.title, draft.zhDisplay.title].join(" "), /F4J|(?:^|\s)16(?:$|\s)/i);
 });
 
-test("Listing title completion extracts bounded phrases from labeled English and continuous Chinese prose", async () => {
+test("Listing keeps concise English and Chinese titles without copying labeled prose", async () => {
   const source = {
     ...standardSource,
     productName: "Portable Personal Blender PN-77",
@@ -3087,24 +3083,18 @@ test("Listing title completion extracts bounded phrases from labeled English and
     })), { status: 200 }),
   });
 
-  assert.ok(Array.from(draft.title).length >= 120);
-  assert.doesNotMatch(draft.title, /PN-77|PRODUCT TYPE|[,.;:]|\bwhile\b/i);
-  assert.match(draft.title, /PORTABLE DESIGN/i);
-  assert.match(draft.title, /USB CHARGING/i);
-  assert.doesNotMatch(draft.title, /TURBO MOTOR/i);
-  assert.doesNotMatch(draft.zhDisplay.title, /PN-77|产品类型|[，。；：]/u);
-  assert.match(draft.zhDisplay.title, /便携设计/u);
-  assert.match(draft.zhDisplay.title, /USB充电/u);
-  assert.doesNotMatch(draft.zhDisplay.title, /涡轮电机/u);
+  assert.equal(draft.title, "Portable Personal Blender");
+  assert.equal(draft.zhDisplay.title, "便携榨汁杯");
 });
 
-test("Listing title completion falls through to pain points description and search keywords", async () => {
+test("Listing keeps supported attributes without appending pain points or search keywords", async () => {
   const source = {
     ...standardSource,
     productName: "Stainless Steel Travel Mug",
     skuTitle: "Stainless Steel Travel Mug",
     listingEvidenceAliases: [
       "stainless steel travel mug",
+      "不锈钢",
       "slim cup profile",
       "removable lid",
       "office desk",
@@ -3144,15 +3134,11 @@ test("Listing title completion falls through to pain points description and sear
     })), { status: 200 }),
   });
 
-  assert.ok(Array.from(draft.title).length >= 120);
-  assert.match(draft.title, /slim cup profile/i);
-  assert.match(draft.title, /removable lid|office desks|commuter bags/i);
-  assert.doesNotMatch(draft.title, /[,.;:]|\bwhile\b/i);
-  assert.doesNotMatch(draft.zhDisplay.title, /[，。；：]/u);
-  assert.match(draft.zhDisplay.title, /纤细杯身|可拆卸杯盖|办公桌|通勤包/u);
+  assert.equal(draft.title, "Stainless Steel Travel Mug");
+  assert.equal(draft.zhDisplay.title, "不锈钢随行杯");
 });
 
-test("Listing title completion keeps English additions on whole-word boundaries at the platform limit", async () => {
+test("Listing forwards character and UTF-8 byte title limits and accepts a concise response", async () => {
   const source = {
     ...standardSource,
     productName: "Portable Blender",
@@ -3164,40 +3150,46 @@ test("Listing title completion keeps English additions on whole-word boundaries 
       platformId: "word-boundary-test",
       label: "Word boundary test",
       defaultLocale: "en-US",
-      titleRules: { recommendedMinChars: 34, hardMaxChars: 34 },
+      titleRules: { recommendedMinChars: 34, hardMaxChars: 34, hardMaxUtf8Bytes: 28 },
     },
   };
+  let requestInput = "";
   const draft = await requestCreationListingDraft({
     baseUrl: "https://example.test/v1",
     apiKey: "test-key",
     responsesModel: "gpt-5.4",
     source,
-    fetchImpl: async () => new Response(JSON.stringify(makeValidPlatformV1Draft({
-      title: "Portable Blender",
-      sellingPoints: ["Rechargeable countertop convenience"],
-      fiveBullets: [],
-      painPoints: [],
-      description: "",
-      backendSearchTerms: "",
-      keywordBuckets: { exact: [], longTail: [], traffic: [], descriptive: [] },
-      zhDisplay: {
-        title: "便携榨汁杯",
-        sellingPoints: [],
+    fetchImpl: async (_url, init) => {
+      requestInput = JSON.parse(init.body).input;
+      return new Response(JSON.stringify(makeValidPlatformV1Draft({
+        title: "Portable Blender",
+        sellingPoints: ["Rechargeable countertop convenience"],
         fiveBullets: [],
         painPoints: [],
         description: "",
         backendSearchTerms: "",
         keywordBuckets: { exact: [], longTail: [], traffic: [], descriptive: [] },
-      },
-    })), { status: 200 }),
+        zhDisplay: {
+          title: "便携榨汁杯",
+          sellingPoints: [],
+          fiveBullets: [],
+          painPoints: [],
+          description: "",
+          backendSearchTerms: "",
+          keywordBuckets: { exact: [], longTail: [], traffic: [], descriptive: [] },
+        },
+      })), { status: 200 });
+    },
   });
 
-  assert.equal(draft.title, "Portable Blender Rechargeable");
-  assert.ok(Array.from(draft.title).length <= 34);
-  assert.doesNotMatch(draft.title, /counter/i);
+  assert.match(requestInput, /"hardMaxChars": 34/u);
+  assert.match(requestInput, /"hardMaxUtf8Bytes": 28/u);
+  assert.match(requestInput, /hard character and UTF-8 byte limits in each title/i);
+  assert.equal(draft.title, "Portable Blender");
+  assert.equal(draft.zhDisplay.title, "便携榨汁杯");
 });
 
-test("Listing title completion keeps compound filename part numbers out of appended content", async () => {
+test("Listing keeps compound filename part numbers and body text out of generated titles", async () => {
   const source = {
     ...standardSource,
     productName: "Electric Minnow Lure F4J-16",
@@ -3233,8 +3225,8 @@ test("Listing title completion keeps compound filename part numbers out of appen
   });
 
   assert.doesNotMatch(draft.title + " " + draft.zhDisplay.title, /F4J|260526|SKU/i);
-  assert.match(draft.title, /Streamlined minnow profile|freshwater fishing/i);
-  assert.match(draft.zhDisplay.title, /流线型米诺外形|淡水垂钓/u);
+  assert.equal(draft.title, "Electric Minnow Lure");
+  assert.equal(draft.zhDisplay.title, "电动米诺鱼饵");
 });
 
 test("generateCreationListingDrafts keeps metric and imperial specs out of mock titles", async () => {
@@ -3603,10 +3595,9 @@ test("platform V1 accepts a short evidence-rich title while preserving low-limit
     },
   });
 
-  assert.match(requestInput, /at least 120 English characters/i);
-  assert.ok(directDraft.title.length >= shortTitle.length);
-  assert.ok(Array.from(directDraft.title).length >= 120);
-  assert.match(directDraft.title, /180° viewing window|riding scene/i);
+  assert.doesNotMatch(requestInput, /at least 120 English characters/i);
+  assert.equal(directDraft.title, shortTitle);
+  assert.equal(directDraft.zhDisplay.title, "1件装 / 4件装 复古摩托车骑行护目镜 180°大视窗 防雾");
 
   const lowLimitSource = { ...source, platformPolicyId: "ebay" };
   const lowLimitFallback = makeMockCreationListingDraft(lowLimitSource);

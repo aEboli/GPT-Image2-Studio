@@ -10,6 +10,7 @@ import {
   createCreationMarketingBatchState,
   getCreationMarketingBatchVariationSeed,
   normalizeCreationMarketingBatchCopies,
+  normalizeCreationMarketingBatchImageCount,
   normalizeCreationMarketingBatchSchemeCount,
   pausePendingCreationMarketingBatch,
   runCreationMarketingBatch,
@@ -238,21 +239,25 @@ const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8")
 function browserFixture({ count = 3, copies = 2, productName = "原商品", productDescription = "原资料" } = {}) {
   const requests = [], jobs = [], source = new FormData();
   source.set("productName", productName); source.set("productDescription", productDescription);
-  source.set("imageCount", "1"); source.set("quality", "high");
+  source.set("imageCount", "0"); source.set("quality", "high");
   source.set("listingAgentEnabled", "true");
   source.set("referenceImageRoles", JSON.stringify([{ index: 1, filename: "original.png", role: "product" }]));
   source.append("referenceImages", new Blob(["original"], { type: "image/png" }), "original.png");
   const creation = { planning: false, marketingBatchEnabled: true, draftSet: { setId: "unrelated-draft" }, effectivePlan: { id: "unrelated" } };
   const context = {
     FormData, AbortController, state: { creation },
-    refs: { creationMarketingBatchCountInput: { value: String(count) }, creationMarketingBatchCopiesInput: { value: String(copies) } },
+    refs: {
+      creationMarketingBatchCountInput: { value: String(count) },
+      creationMarketingBatchCopiesInput: { value: String(copies) },
+    },
     isCreationAiMarketingEnabled: () => true,
-    normalizeCreationMarketingBatchSchemeCount, normalizeCreationMarketingBatchCopies,
+    getCreationSelectedImageCount: () => 0,
+    normalizeCreationMarketingBatchImageCount, normalizeCreationMarketingBatchSchemeCount, normalizeCreationMarketingBatchCopies,
     createCreationMarketingBatchState, runCreationMarketingBatch, canContinueCreationMarketingBatch,
     pausePendingCreationMarketingBatch, cancelPendingCreationMarketingBatch, structuredClone,
     deepFreezeCreationPlanValue, summarizeCreationMarketingProgress, updateCreationMarketingProgress,
     consumeSse, consumeSseUntilTerminal,
-    renderCreationView() {}, resetCreationDraftPreview() {}, waitForPendingCreationPlanPreview: async () => {},
+    renderCreationView() {}, renderCreationMarketingBatchTiming() {}, resetCreationDraftPreview() {}, waitForPendingCreationPlanPreview: async () => {},
     setCreationFeedback() {}, showError: assert.fail, compactErrorMessage: (message) => message,
     nowIso: () => new Date().toISOString(),
     buildCreationMarketingBatchRequestFormData: async () => source,
@@ -446,7 +451,7 @@ test("browser pause and continue preserve snapshots and never replan cached suit
   await resumed;
   assert.equal(view.jobs.length, 6);
   assert.equal(view.creation.marketingBatch.batchId, batchId);
-  assert.equal(view.creation.marketingBatch.requestedImageCount, 1);
+  assert.equal(view.creation.marketingBatch.requestedImageCount, 0);
   assert.equal(view.creation.marketingBatch.status, "completed");
   assert.ok(view.jobs.every((job) => job.formData.get("imageCount") === "1"));
 });
@@ -493,7 +498,7 @@ test("stopping aborts stalled planning requests and allows a fresh batch to star
         await run;
         await restarted;
       });
-      view.context.renderCreationView = () => {
+      view.context.renderCreationMarketingBatchTiming = () => {
         view.creation.marketingBatch?.schemes.forEach((scheme, index) => {
           if (scheme.marketingProgress?.stage === "waiting") progress[index].resolve();
         });

@@ -38,16 +38,16 @@ function distinctScenes() {
   return fixture;
 }
 
-test("one product use scene appears only once even when all camera relationships differ", () => {
+test("a repeated product use scene is flagged even when all camera relationships differ", () => {
   const plan = apply(scenes());
   const quality = auditCreationMarketingQuality(plan);
   const duplicates = quality.issues.filter((issue) => issue.code === "duplicate-task");
   assert.deepEqual(duplicates.map((issue) => issue.itemId), ["ai-4", "ai-5", "ai-6"]);
   assert.ok(duplicates.every((issue) => issue.confidence === "high"));
   const final = finalizeCreationMarketingQuality(plan, quality);
-  assert.equal(final.imageCount, 3);
-  assert.equal(final.pendingAdjustmentCount, 3);
-  assert.ok(final.items.slice(3).every((item) => item.evidenceBlocked && !item.enabled));
+  assert.equal(final.imageCount, 6);
+  assert.equal(final.pendingAdjustmentCount, 0);
+  assert.ok(final.items.slice(3).every((item) => !item.evidenceBlocked && item.enabled));
 });
 
 test("different creative actions may share evidence and a common photographic layout", () => {
@@ -67,7 +67,7 @@ for (const mixed of [false, true]) {
     const quality = auditCreationMarketingQuality(plan);
     assert.deepEqual(quality.issues.filter((issue) => issue.code === "duplicate-task" && issue.confidence === "high").map((issue) => issue.itemId), ["ai-4", "ai-5", "ai-6"]);
     assert.ok(plan.items.slice(2).every((item) => item.prompt.includes("SCENE DIRECTION:") && item.prompt.includes("physically plausible")));
-    assert.equal(finalizeCreationMarketingQuality(plan, quality).pendingAdjustmentCount, 3);
+    assert.equal(finalizeCreationMarketingQuality(plan, quality).pendingAdjustmentCount, 0);
   });
 }
 
@@ -104,7 +104,7 @@ test("non-AI scene prompts keep realistic product use even without reference ana
   assert.ok(items.every((item) => item.prompt.includes("physically plausible") && item.prompt.includes("product's real use")));
 });
 
-test("a locked scene keeps its prompt while repeated automatic scenes are blocked", () => {
+test("a locked scene keeps its prompt while repeated automatic scenes remain available", () => {
   const plan = apply(scenes());
   const locked = plan.items[5];
   const options = { lockedItems: [{ item_id: locked.itemId }] };
@@ -112,8 +112,8 @@ test("a locked scene keeps its prompt while repeated automatic scenes are blocke
   const final = finalizeCreationMarketingQuality(plan, quality, options);
   assert.equal(final.items[5].prompt, locked.prompt);
   assert.equal(final.items[5].enabled, true);
-  assert.deepEqual(final.items.slice(2, 5).map((item) => item.evidenceBlocked), [true, true, true]);
-  assert.equal(final.imageCount, 3);
+  assert.ok(final.items.slice(2, 5).every((item) => item.enabled && !item.evidenceBlocked));
+  assert.equal(final.imageCount, 6);
 });
 
 test("genuinely repeated scenes still receive duplicate-task issues", () => {
@@ -163,7 +163,7 @@ test("open scene groups detect paraphrased interactions beyond the built-in reco
   const plan = apply(fixture);
   const quality = auditCreationMarketingQuality(plan);
   assert.ok(quality.issues.some((issue) => issue.itemId === right.item_id && issue.code === "duplicate-task" && issue.confidence === "high"));
-  assert.equal(finalizeCreationMarketingQuality(plan, quality).items[3].evidenceBlocked, true);
+  assert.equal(finalizeCreationMarketingQuality(plan, quality).items[3].enabled, true);
 });
 
 test("renaming an AI scene group cannot repeat an identical unfamiliar action", () => {
@@ -272,68 +272,15 @@ test("novel scenes outside analysis suggestions are accepted in one planning cal
   assert.equal(plan.marketingPlan.quality.repairRounds, 0);
 });
 
-test("repeated scenes are repaired into related real uses without rewriting accepted items", async () => {
+test("repeated scene groups keep their original prompts and do not start repairs", async () => {
   const fixture = scenes();
-  const repaired = distinctScenes();
   let calls = 0;
   const plan = await requestCreationMarketingPlan({ input: fixture.input, referenceImages,
     config: { baseUrl: "https://example.test/v1", responsesModel: "scene-divergence-test", apiKey: "test" },
-    fetchImpl: async (_url, init) => {
-      calls += 1;
-      if (calls === 1) return Response.json({ output_text: JSON.stringify(fixture.payload) });
-      const context = JSON.parse(JSON.parse(init.body).input[0].content[1].text);
-      assert.deepEqual(context.repair_request.target_item_ids, ["ai-4", "ai-5", "ai-6"]);
-      assert.equal(context.quality_requirements.maxImagesPerScene, 1);
-      return Response.json({ output_text: JSON.stringify({ suite_strategy: repaired.payload.suite_strategy, items: repaired.payload.items.slice(3) }) });
-    },
+    fetchImpl: async () => { calls += 1; return Response.json({ output_text: JSON.stringify(fixture.payload) }); },
   });
-  assert.equal(calls, 2);
+  assert.equal(calls, 1);
   assert.equal(plan.imageCount, 6);
-  assert.equal(plan.marketingPlan.quality.repairRounds, 1);
-  assert.deepEqual(plan.marketingPlan.quality.issues, []);
-  assert.deepEqual(plan.items.slice(0, 3).map((item) => item.prompt), apply(fixture, plan.marketingPlan.creativeAgent).items.slice(0, 3).map((item) => item.prompt));
-});
-
-test("unrepaired scenes stop after two repair rounds and remain blocked", async () => {
-  const fixture = scenes();
-  let calls = 0;
-  const plan = await requestCreationMarketingPlan({ input: fixture.input, referenceImages,
-    config: { baseUrl: "https://example.test/v1", responsesModel: "scene-divergence-test", apiKey: "test" },
-    fetchImpl: async () => {
-      calls += 1;
-      return Response.json({ output_text: JSON.stringify(calls === 1 ? fixture.payload
-        : { suite_strategy: fixture.payload.suite_strategy, items: fixture.payload.items.slice(3) }) });
-    },
-  });
-  assert.equal(calls, 3);
-  assert.equal(plan.imageCount, 3);
-  assert.equal(plan.pendingAdjustmentCount, 3);
-  assert.deepEqual(plan.marketingPlan.quality.blockedItemIds, ["ai-4", "ai-5", "ai-6"]);
-});
-
-test("open scene groups reach local repair and preserve already accepted prompts", async () => {
-  const fixture = distinctScenes();
-  const [left, right] = fixture.payload.items.slice(2);
-  Object.assign(left.creative_brief, { action: "将钥匙插入门锁并旋转", action_group: "key-turn" });
-  Object.assign(right.creative_brief, { action: "手握钥匙转开大门锁芯", action_group: "key-turn" });
-  let calls = 0;
-  const plan = await requestCreationMarketingPlan({ input: fixture.input, referenceImages,
-    config: { baseUrl: "https://example.test/v1", responsesModel: "scene-divergence-test", apiKey: "test" },
-    fetchImpl: async (_url, init) => {
-      calls += 1;
-      if (calls === 1) return Response.json({ output_text: JSON.stringify(fixture.payload) });
-      const context = JSON.parse(JSON.parse(init.body).input[0].content[1].text);
-      assert.deepEqual(context.repair_request.target_item_ids, [right.item_id]);
-      assert.equal(context.repair_request.accepted_items.find((item) => item.item_id === left.item_id).creative_brief.action_group, "key-turn");
-      const row = structuredClone(right);
-      Object.assign(row.creative_brief, { action: "戴手套拉开背包拉链", action_group: "zipper-open" });
-      row.prompt = "以参考手套为主体，戴手套拉开背包拉链，近景展示真实操作与商品比例。";
-      return Response.json({ output_text: JSON.stringify({ items: [row], suite_strategy: fixture.payload.suite_strategy }) });
-    },
-  });
-  assert.equal(calls, 2);
-  assert.equal(plan.marketingPlan.quality.repairRounds, 1);
-  assert.deepEqual(plan.marketingPlan.quality.issues, []);
-  assert.deepEqual(plan.items.filter((item) => item.itemId !== right.item_id).map((item) => item.prompt), apply(fixture, plan.marketingPlan.creativeAgent).items.filter((item) => item.itemId !== right.item_id).map((item) => item.prompt));
-  assert.equal(plan.items[3].marketingAssignment.creativeBrief.action_group, "zipper-open");
+  assert.deepEqual(plan.marketingPlan.quality.blockedItemIds, []);
+  assert.deepEqual(plan.items.map((item) => item.prompt), apply(fixture, plan.marketingPlan.creativeAgent).items.map((item) => item.prompt));
 });

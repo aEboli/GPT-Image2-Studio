@@ -8,7 +8,7 @@ import { buildCreationCanvasLanguageInstruction, buildCreationInfographicRebuild
 import { translateCreationPlanPrompts } from "../lib/creation-prompt-translation.mjs";
 import { buildImageDecompositionPrompt, normalizeImageDecompositionLanguage } from "../lib/image-decomposition-prompt.mjs";
 import { buildReferenceAnalysisLanguagePromptGuidance, normalizeReferenceAnalysisLanguage } from "../lib/reference-analysis-language.mjs";
-import { createCreationSetStore } from "../lib/creation-store.mjs";
+import { buildCreationRelativeDir, createCreationSetStore } from "../lib/creation-store.mjs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,10 +17,12 @@ const languages = [
   ["zh-CN", "简体中文"], ["en", "英语"], ["ja", "日语"], ["ko", "韩语"],
   ["fr", "法语"], ["de", "德语"], ["es", "西班牙语"],
   ["it", "意大利语"], ["pt", "葡萄牙语"], ["nl", "荷兰语"], ["pl", "波兰语"],
+  ["uk", "乌克兰语"], ["ru", "俄语"],
 ];
 const europeanLanguages = [
   ["it", "意大利语", "Italian"], ["pt", "葡萄牙语", "Portuguese"],
   ["nl", "荷兰语", "Dutch"], ["pl", "波兰语", "Polish"],
+  ["uk", "乌克兰语", "Ukrainian"], ["ru", "俄语", "Russian"],
 ];
 
 function findById(node, id) {
@@ -71,6 +73,7 @@ for (const [code, label, name] of europeanLanguages) {
       const saved = await store.readManifest(`language-${code}`);
       assert.equal(saved.targetLanguage, code);
       assert.equal(saved.targetLanguageLabel, label);
+      assert.ok(buildCreationRelativeDir({ ...saved, createdAt: "2026-11-29T04:00:00Z" }).endsWith(`-${label}`));
     } finally {
       await rm(outputDir, { recursive: true, force: true });
     }
@@ -79,8 +82,10 @@ for (const [code, label, name] of europeanLanguages) {
   test(`${code} is recognized by reference analysis and image decomposition`, () => {
     assert.deepEqual(normalizeReferenceAnalysisLanguage(code), { value: code, label });
     assert.match(buildReferenceAnalysisLanguagePromptGuidance(code), new RegExp(`must use ${name}\\.`));
-    assert.equal(normalizeImageDecompositionLanguage(code).code, code);
-    assert.equal(buildImageDecompositionPrompt({ targetLanguage: code }).languageCode, code);
+    assert.deepEqual(normalizeImageDecompositionLanguage(code), { code, label });
+    const decomposition = buildImageDecompositionPrompt({ targetLanguage: code });
+    assert.equal(decomposition.languageCode, code);
+    assert.match(decomposition.prompt, new RegExp(`must use ${label}\\.`));
   });
 
   test(`${code} source translation uses the complete target language name`, async () => {

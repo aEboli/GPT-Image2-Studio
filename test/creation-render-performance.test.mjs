@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
+import { resolveCreationPlanCounts } from "../lib/creation-plan-counts.mjs";
+import { mergeCreationItemStreamUpdate, shouldRetainCompletedCreationItem } from "../lib/creation-preview-retention.mjs";
 import { createDeferredUpdate } from "../lib/deferred-update.mjs";
 import { buildFinalImageChunkKey, CREATION_STREAM_EVENTS } from "../lib/generation-stream-protocol.mjs";
 
@@ -138,7 +140,7 @@ test("static card versions ignore prompt payloads but track image, failure and r
     getCreationCardReferences: (item) => item.referenceImageNames || [],
     canRepairCreationItem() { throw Error("card rendering must not check removed retry buttons"); },
   };
-  runInNewContext(between("function syncCreationResultGrid(", "function getCreationRecordSearchText("), context);
+  runInNewContext(between("function syncCreationResultGrid(", "function getCreationRecordPage("), context);
   const item = { itemId: "static", status: "completed", imageUrl: "/final.png", title: "首图" };
   Object.defineProperty(item, "prompt", { enumerable: true, get() { throw Error("large prompt must not be serialized"); } });
   context.syncCreationResultGrid([item]);
@@ -173,7 +175,31 @@ test("stream manifests update hidden records in memory and refresh records when 
   assert.equal(context.state.creation.sets[0], set);
   assert.equal(context.state.creation.currentSet, set);
   assert.equal(renders, 0);
-  context.state.activeView = "creationRecord";
+  context.state.activeView = "creation-record";
   context.upsertCreationSetForStream({ ...set, status: "completed" }, { queueJob });
   assert.equal(renders, 1);
+});
+
+test("item progress retains the normalized plan and saved siblings", () => {
+  const saved = { itemId: "saved", slotIndex: 2, status: "completed", relativePath: "saved.png" };
+  const effectivePlan = Object.freeze({ strategyVersion: "fixture" });
+  const set = { setId: "set", status: "generating", effectivePlan, items: [{ itemId: "active", slotIndex: 1 }, saved] };
+  const queueJob = { set };
+  const creation = { sets: [set], currentSet: set };
+  const context = {
+    state: { creation }, resolveCreationPlanCounts, mergeCreationItemStreamUpdate, shouldRetainCompletedCreationItem,
+    normalizeCreationItemForView: (item) => item,
+    normalizeCreationSetForView() { assert.fail("item progress must not normalize the entire set again"); },
+    shouldSyncCreationQueueJobCurrentSet: () => true,
+    nowIso: () => "2026-12-10T06:00:00.000Z",
+  };
+  runInNewContext(between("function getCreationStreamCurrentSet(", "function shouldShowCreationCardLoading("), context);
+  const next = context.updateCreationStreamItem("active", { status: "generating" }, { queueJob });
+  assert.equal(next.items[0].status, "generating");
+  assert.equal(next.items[1], saved);
+  assert.equal(next.effectivePlan, effectivePlan);
+  assert.equal(next.carouselImageCount, 2);
+  assert.equal(creation.currentSet, next);
+  assert.equal(creation.sets[0], next);
+  assert.equal(context.shouldApplyCreationStreamItemUpdate("saved", { status: "generating" }, { queueJob }), false);
 });

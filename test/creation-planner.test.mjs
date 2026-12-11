@@ -34,7 +34,8 @@ import {
   buildCreationItemGenerationPrompt,
   resolveCreationItemGenerationParameters,
 } from "../lib/creation-generation-parameters.mjs";
-import { CREATION_WHITE_RENDER_DIRECTIVE } from "../lib/creation-suite-content-plan.mjs";
+import { buildCreationMarketingContext } from "../lib/creation-marketing-plan.mjs";
+import { CREATION_CONTEXT_RENDER_DIRECTIVE } from "../lib/creation-suite-content-plan.mjs";
 
 test("creation submitted plans accept a legitimate 33-item snapshot above the legacy byte threshold", () => {
   const prompt = "平台套图事实提示词。".repeat(3500);
@@ -253,7 +254,7 @@ test("creation planner keeps compact contracts and explicit product fidelity bou
   );
 
   assert.equal(ordinaryItems.length, 19);
-  assert.ok(ordinaryItems.every((item) => !prohibitionPattern.test(stripDynamicSceneGuard(item.prompt.replace(CREATION_WHITE_RENDER_DIRECTIVE, "").replace("Do not copy the source canvas or repeat the same interaction.", "").replace(/^PRODUCT FIDELITY:.*$/gmu, "").replace(/Variant scope:[^.]+\.[^.]+\./gu, "")))));
+  assert.ok(ordinaryItems.every((item) => !prohibitionPattern.test(stripDynamicSceneGuard(item.prompt.replace(CREATION_CONTEXT_RENDER_DIRECTIVE, "").replace("Do not copy the source canvas or repeat the same interaction.", "").replace(/^PRODUCT FIDELITY:.*$/gmu, "").replace(/Variant scope:[^.]+\.[^.]+\./gu, "")))));
   assert.ok(ordinaryItems.filter((item) => item.itemKind === "carousel").every((item) =>
     ["series-showcase", "size-capacity-fit", "spec-table"].includes(item.role)
       ? /each supplied variant from its own matching reference/i.test(item.prompt)
@@ -478,7 +479,9 @@ test("creation planner builds the fixed four-image ecommerce set", () => {
     plan.items.map((item) => item.title),
     ["首图成交主视觉", "目标人群共鸣图", "适用多场景图", "多角度产品展示图"],
   );
-  assert.ok(plan.items.every((item) => item.prompt.includes("CANVAS TEXT: new text in English; use concise source-grounded labels")));
+  assert.ok(plan.items.slice(0, 3).every((item) => item.prompt.includes("CANVAS TEXT: new text in English; use concise source-grounded labels")));
+  assert.equal(plan.items[3].textPolicy, "none");
+  assert.match(plan.items[3].prompt, /CANVAS TEXT: existing product markings only/i);
   assert.ok(plan.items.every((item) => item.prompt.includes("AeroPress Clear")));
   assert.match(plan.items[0].prompt, /product-first conversion hero/i);
   assert.match(plan.items[0].prompt, /one memorable.*buying reason/i);
@@ -669,7 +672,7 @@ test("creation planner applies one selected visual language consistently across 
 test("creation planner makes non-default visual languages decisive instead of drifting to generic commercial lighting", () => {
   const expectations = [
     ["premium-studio", "premium studio, softbox shaping, rim highlights"],
-    ["clean-marketplace", "pure white marketplace, cutout-like separation"],
+    ["clean-marketplace", "clean product photography with a simple setting"],
     ["lifestyle-editorial", "lifestyle editorial, lived-in room, window light"],
     ["social-ugc", "phone-camera UGC, casual framing"],
     ["detail-infographic", "modular ecommerce information layout"],
@@ -1507,6 +1510,87 @@ test("creation planner keeps overlong product descriptions role-useful without r
   assert.match(promptByRole["product-detail"], /ABS body|treble hooks|reflective scales/);
 });
 
+const heatedSockSettings = "说明书标注的参考温度为 1 灯 35°C、2 灯 45°C、3 灯 55°C、4 灯 65°C";
+const heatedSockControls = "App 可开关、调温、定时和查看电量";
+const heatedSockCharging = "通过电池的 USB-C 输入口充电，说明书标注适配器输出为 5 V / 2 A";
+const heatedSockCare = "先取下电池，把连接线塞回电池袋。将袜子装入洗衣袋后，可机洗或手洗，水温不超过 50°C。电池不能水洗";
+const heatedSockInput = {
+  platform: "universal",
+  imageCount: 18,
+  selectedRoles: [
+    "hero", "benefit", "scene", "multi-angle", "atmosphere", "product-detail", "brand-story", "size-capacity-fit",
+    "effect-comparison", "scene-fit-1", "scene-fit-2", "accessory-gift", "series-showcase", "scene-fit-3", "after-sales",
+    "usage-suggestion", "craft-process", "spec-table",
+  ],
+  targetLanguage: "en",
+  productName: "5805A 黑橙电加热长筒袜",
+  productDescription: [
+    "手动开关 从袜口的电池袋里轻轻拉出 DC 连接线，插到随附电池的 DC 输出口。",
+    "短按电池按钮开机，再短按从高到低切换档位，长按关机。",
+    `四档加热温度 红灯显示加热档位。${heatedSockSettings}。`,
+    `手机控制 在 App Store 或 Google Play 搜索 warmworld。打开手机蓝牙、接上袜子电池，在 App 内搜索连接。${heatedSockControls}。`,
+    `电池充电 ${heatedSockCharging}。绿灯显示电量，4 盏绿灯全亮表示充满。`,
+    `清洗方法\n${heatedSockCare}。`,
+    "注意事项 睡觉时不要使用，以免低温烫伤。",
+  ].join(" "),
+  dimensionSpecs: "Length 23.01 cm (9.06in)\nHeight 34.01 cm (13.39in)",
+  referenceImageRoles: [
+    { index: 1, filename: "sock.png", role: "reference-product", note: "一双黑橙长筒袜" },
+    { index: 2, filename: "size.png", role: "dimensions" },
+    { index: 3, filename: "box.png", role: "package" },
+  ],
+  skuGenerationEnabled: false,
+};
+
+test("creation template sends complete description facts to the matching image requests", () => {
+  const requestPrompts = (input) => Object.fromEntries(buildCreationPlan(input).items.map((item) => [
+    item.role,
+    buildCreationItemGenerationPrompt(item.prompt, { targetLanguage: "en" }, item, { hasPrimaryProductImage: true }),
+  ]));
+  const prompts = requestPrompts(heatedSockInput);
+  const noDescription = requestPrompts({ ...heatedSockInput, productDescription: "" });
+
+  assert.ok(prompts.hero.includes("四档加热温度"), prompts.hero);
+  assert.ok(prompts["effect-comparison"].includes(heatedSockSettings), prompts["effect-comparison"]);
+  assert.ok(prompts["usage-suggestion"].includes(heatedSockControls), prompts["usage-suggestion"]);
+  assert.ok(prompts["usage-suggestion"].includes(heatedSockCare), prompts["usage-suggestion"]);
+  assert.ok(prompts["spec-table"].includes(heatedSockCharging), prompts["spec-table"]);
+  assert.match(prompts["size-capacity-fit"], /23\.01 cm \(9\.06 in\)/u);
+  assert.doesNotMatch(prompts["size-capacity-fit"], /35°C|USB-C|App 可开关/u);
+  assert.match(prompts["effect-comparison"], /PRODUCT FIDELITY/u);
+  assert.doesNotMatch(Object.values(noDescription).join("\n"), /35°C|USB-C|App 可开关/u);
+});
+
+test("applied reference-only analysis keeps confirmed description facts available to marketing planning", () => {
+  const input = {
+    ...heatedSockInput,
+    aiMarketingEnabled: true,
+    analysisValidated: true,
+    productInsights: { confirmedFacts: [
+      { id: "appearance", kind: "appearance", source: "reference", referenceIndexes: [1], text: "一双黑橙长筒袜" },
+      { id: "dimensions", kind: "spec", source: "reference", referenceIndexes: [2], text: "袜筒高 34 cm，脚长 23 cm" },
+      { id: "package", kind: "package", source: "reference", referenceIndexes: [3], text: "黑橙袜子 1 双，电池 1 对" },
+    ] },
+  };
+  const images = input.referenceImageRoles.map(({ filename }) => ({ filename }));
+  const planning = (options) => buildCreationMarketingContext(options, buildCreationPlan(options), images);
+  const context = planning(input);
+  const facts = context.product_insights.confirmedFacts;
+  assert.equal(context.reuse_analysis, true);
+  assert.deepEqual(facts.slice(0, 3), input.productInsights.confirmedFacts);
+  for (const statement of [heatedSockSettings, heatedSockControls, heatedSockCharging, heatedSockCare]) {
+    assert.ok(facts.some((fact) => fact.source === "user" && fact.referenceIndexes.length === 0 && fact.text.includes(statement)), statement);
+  }
+  assert.ok(context.quality_requirements.primaryFunctionFactIds.length > 0);
+  assert.deepEqual(planning({ ...input, productDescription: "" }).product_insights.confirmedFacts, input.productInsights.confirmedFacts);
+
+  const disputed = {
+    ...input,
+    productInsights: { ...input.productInsights, conflicts: [{ text: "档位温度冲突", claims: ["4 灯 65°C"] }] },
+  };
+  assert.equal(planning(disputed).product_insights.confirmedFacts.some((fact) => fact.text.includes("65°C")), false);
+});
+
 test("creation planner keeps numbered kit descriptions from becoming orphan number fragments", () => {
   const productDescription = [
     "配置清单：",
@@ -1821,7 +1905,7 @@ test("creation planner expands ecommerce scenario sets to eight images", () => {
   );
   assert.ok(plan.items.every((item) => !item.prompt.includes("Scenario:")));
   assert.ok(plan.items.every((item) => item.prompt.includes(item.textPolicy === "none" ? "CANVAS TEXT: existing product markings only." : "CANVAS TEXT: new text in English; use concise source-grounded labels for supplied facts, features, specifications, and scene context.")));
-  assert.ok(plan.items.every((item) => item.textPolicy === "none" ? item.prompt.includes("No added text") : item.prompt.includes("role titles, task names, filenames, and reference annotations are internal metadata")));
+  assert.ok(plan.items.every((item) => item.textPolicy === "none" ? item.prompt.includes("CANVAS TEXT: existing product markings only.") : item.prompt.includes("role titles, task names, filenames, and reference annotations are internal metadata")));
 });
 
 test("creation planner expands ecommerce scenario sets to twelve images", () => {
@@ -3948,23 +4032,23 @@ test("creation planner applies industry templates to default role sets and promp
   assert.ok(plan.items.every((item) => item.prompt.includes("texture, swatches, skincare use, packaging, and evidence-based benefit hierarchy")));
 });
 
-test("creation planner applies fourth-level category templates to role presets and prompts", () => {
+test("creation planner applies SHEIN category templates to role presets and prompts", () => {
   const plan = buildCreationPlan({
-    productName: "Pocket X1",
-    productDescription: "Compact phone with bright screen and long battery life",
-    sellingPoints: "OLED display, slim body, reliable camera",
+    productName: "机械键盘",
+    productDescription: "紧凑机身，可拆卸 USB 线",
+    sellingPoints: "背光, 有线连接",
     targetLanguage: "zh-CN",
     imageCount: 6,
-    industryTemplate: "category:C06-001-001-001",
+    industryTemplate: "category:2273",
   });
 
-  assert.equal(plan.industryTemplate, "category:C06-001-001-001");
-  assert.equal(plan.industryTemplateLabel, "智能手机");
-  assert.equal(plan.industryTemplatePath, "数码电子 > 手机通讯 > 手机 > 智能手机");
+  assert.equal(plan.industryTemplate, "category:2273");
+  assert.equal(plan.industryTemplateLabel, "键盘");
+  assert.equal(plan.industryTemplatePath, "电子产品 > 电脑&办公 > 键盘&鼠标 > 键盘");
   assert.deepEqual(plan.selectedRoles.slice(0, 4), ["hero", "benefit", "size-capacity-fit", "usage-suggestion"]);
   assert.ok(
     plan.items.every((item) =>
-      !/Ecommerce category path:|Category template:|Product category:|category:C06/u.test(item.prompt),
+      !/Ecommerce category path:|Category template:|Product category:|category:2273/u.test(item.prompt),
     ),
   );
 });
@@ -3972,12 +4056,12 @@ test("creation planner applies fourth-level category templates to role presets a
 test("creation planner applies category role prompt instructions to matching set images", () => {
   const selectedRoles = ["hero", "scene", "product-detail", "size-capacity-fit", "usage-suggestion"];
   const plan = buildCreationPlan({
-    productName: "Pocket X1",
-    productDescription: "智能手机，OLED 屏幕，长续航",
-    sellingPoints: "轻薄机身, 摄像头清晰, 快充",
+    productName: "哑光口红",
+    productDescription: "膏体细腻，质地哑光",
+    sellingPoints: "色号准确",
     targetLanguage: "zh-CN",
     imageCount: 5,
-    industryTemplate: "category:C06-001-001-001",
+    industryTemplate: "category:2047",
     selectedRoles,
   });
 
@@ -3986,19 +4070,14 @@ test("creation planner applies category role prompt instructions to matching set
   assert.deepEqual(plan.selectedRoles, selectedRoles);
   assert.ok(selectedRoles.every((role) => promptByRole[role]));
   assert.ok(
-    selectedRoles.every((role) => !/Category template:|Ecommerce category path:|Role category focus:|Consumer electronics focus:/u.test(promptByRole[role])),
+    selectedRoles.every((role) => !/Category template:|Ecommerce category path:|Role category focus:|Beauty and personal care focus:/u.test(promptByRole[role])),
   );
-  assert.match(promptByRole.scene, /通勤手持|桌面办公/);
-  assert.match(promptByRole["product-detail"], /摄像头模组/);
-  assert.match(promptByRole["product-detail"], /屏幕边框/);
-  assert.match(promptByRole["size-capacity-fit"], /机身厚度/);
-  assert.match(promptByRole["size-capacity-fit"], /握持尺度/);
-  assert.match(promptByRole["usage-suggestion"], /拍摄/);
-  assert.match(promptByRole["usage-suggestion"], /游戏/);
-  assert.match(promptByRole["usage-suggestion"], /充电/);
-  assert.match(promptByRole["usage-suggestion"], /连接/);
+  assert.match(promptByRole.scene, /makeup desk|daily makeup routine/i);
+  assert.match(promptByRole["product-detail"], /lipstick bullet/);
+  assert.match(promptByRole["product-detail"], /膏体切面/);
+  assert.match(promptByRole["usage-suggestion"], /selling-point evidence and buyer payoff/);
   assert.deepEqual(
-    plan.items.filter((item) => /通勤手持|桌面办公/.test(item.prompt)).map((item) => item.role),
+    plan.items.filter((item) => /makeup desk|daily makeup routine/i.test(item.prompt)).map((item) => item.role),
     ["scene"],
   );
 });

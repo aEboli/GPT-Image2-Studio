@@ -9,10 +9,10 @@ const controllerPath = new URL("../public/lib/asset-workspace.mjs", import.meta.
 const deleteControllerPath = new URL("../public/lib/asset-record-delete-controller.mjs", import.meta.url);
 const lightboxViewerPath = new URL("../public/lib/lightbox-image-viewer.mjs", import.meta.url);
 
-test("five asset views expose the same compact navigation contract", async () => {
+test("six asset views expose the same compact navigation contract", async () => {
   const html = await readFile(indexPath, "utf8");
-  assert.equal((html.match(/class="asset-view-nav" aria-label="资产视图"/g) || []).length, 5);
-  for (const hash of ["gallery", "article-record", "creation-record", "portrait-record", "ppt-record"]) {
+  assert.equal((html.match(/class="asset-view-nav" aria-label="资产视图"/g) || []).length, 6);
+  for (const hash of ["gallery", "article-record", "creation-record", "reference-suite-record", "portrait-record", "ppt-record"]) {
     assert.match(html, new RegExp(`href="#${hash}"`));
     assert.match(html, new RegExp(`href="#${hash}" aria-current="page"`));
   }

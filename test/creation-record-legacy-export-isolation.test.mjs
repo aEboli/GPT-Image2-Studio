@@ -62,7 +62,8 @@ function loadLegacyRecordExportRuntime(appSource, state) {
   const context = createContext({
     Blob,
     document: documentRef,
-    filterCreationRecordSets: () => state.creation.sets,
+    getCreationRecordSelectedRow: () => state.creation.sets.find((set) => set.setId === state.creation.recordSetId),
+    creationRecordBrowser: { getDetail: (id) => ({ set: state.creation.sets.find((set) => set.setId === id) }) },
     setCreationRecordFeedback: (...args) => feedback.push(args),
     state,
     URL: {
@@ -90,7 +91,7 @@ function loadLegacyRecordExportRuntime(appSource, state) {
     getSourceSection(
       appSource,
       "function getCreationRecordSelectedSet() {",
-      "\nfunction getCreationRecordDeleteTargetsForMode",
+      "\nasync function getCreationRecordDeleteTargetsForMode",
     ),
     getSourceSection(
       appSource,

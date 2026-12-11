@@ -12,6 +12,28 @@ import {
   resolveCreationItemGenerationParameters,
 } from "../lib/creation-generation-parameters.mjs";
 
+test("text-only marketing generation uses the authored scene and exact copy, with manual and reference prompts preserved", () => {
+  const authoredPrompt = 'Create a blue 500 mL bottle in a tote. Add the headline "Ready to go".';
+  const effect = "Show the bottle upright in the side pocket.";
+  const prompt = [
+    "INFORMATION FUSION: Read every attached subject and information image.",
+    authoredPrompt,
+    "VISUAL ART DIRECTION (internal execution rules, never on-image text):",
+    effect,
+  ].join("\n");
+  const item = { marketingAssignment: { authoredPrompt, creativeBrief: { effect_visual: effect } } };
+  const parameters = { ratioOption: { value: "1:1" }, targetLanguage: "en" };
+  const options = { hasReferenceImages: false };
+  const textOnly = buildCreationItemGenerationPrompt(prompt, parameters, item, options);
+  assert.match(textOnly, /^TEXT-ONLY GENERATION:/u);
+  assert.ok(textOnly.includes(`${authoredPrompt}\n${effect}`));
+  assert.doesNotMatch(textOnly, /INFORMATION FUSION|VISUAL ART DIRECTION|The primary product image defines appearance/u);
+  assert.ok(buildCreationItemGenerationPrompt(prompt, parameters, item).startsWith(prompt));
+  assert.ok(buildCreationItemGenerationPrompt(prompt, parameters, item, { ...options, useAuthoredBrief: false }).includes(prompt));
+  assert.ok(buildCreationItemGenerationPrompt(prompt, parameters, { ...item, contentAssignment: { kind: "manual" } }, options).includes(prompt));
+  assert.ok(buildCreationItemGenerationPrompt(prompt, parameters, { ...item, constraints: [{ level: "blocking" }] }, options).includes(prompt));
+});
+
 function normalizedPlatformInput() {
   return {
     productName: "Trail Bottle",
@@ -259,12 +281,13 @@ test("infographic rebuild prompt requires substantial visual redesign while lock
   assert.match(prompt, /Each output element maps to source element\(s\) with the same meaning and scope/i);
   assert.match(prompt, /Off-product wording is layout content, not product data/i);
   assert.match(prompt, /Appearance guides depiction only; a written property or benefit needs source text or a qualifying derivation/i);
-  assert.match(prompt, /at least two readable facts support one direct, unambiguous inference/i);
+  assert.doesNotMatch(prompt, /\b\d+(?:\.\d+)?\s*(?:°\s*[CF]\b|h\b)|\bthree settings\b/i);
+  assert.match(prompt, /at least two readable facts from the attached source support one direct, unambiguous inference/i);
   assert.match(prompt, /use the target-language equivalent of Approx\.\/Estimated and round conservatively/i);
-  assert.match(prompt, /45°C ~6h, 55°C ~3h, and three settings support an approximate middle setting of 50°C ~4h/i);
   assert.match(prompt, /Omit weak, conflicting, or ambiguous inferences; use no outside facts/i);
   assert.match(prompt, /Every caption, benefit label, badge, side panel, icon, arrow, callout, and grouping maps to source element\(s\) or a qualifying derivation/i);
   assert.match(prompt, /Leave unreadable wording as clean space/i);
+  assert.match(prompt, /Keep the layout text-free when the source has no readable wording/i);
   assert.match(prompt, /All headings, labels, captions, specifications, badges, and corner graphics use only the target language/i);
   assert.match(prompt, /Translate readable source wording/i);
   assert.match(prompt, /Preserve text physically on the product or packaging/i);

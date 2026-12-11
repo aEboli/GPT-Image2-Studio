@@ -24,7 +24,8 @@ function harness() {
   const context = {
     ui, refs, FormData, getGenerationSizeOptions,
     quickSuiteState: { files: [{ name: "new.png", type: "image/png" }], ratio: "4:3", width: 2048, language: "zh-CN" },
-    state: { creation: { planDirty: true }, creationReferenceFiles: [{ name: "old.png" }] },
+    state: { creation: { planDirty: true, draftRevision: 0 }, creationReferenceAnalysis: {}, creationReferenceFiles: [{ name: "old.png" }] },
+    creationReferenceAnalysisRequestToken: 0,
     quickSuitePlanRequestId: 0,
     getQuickSuiteRefs: () => ui,
     getQuickSuiteSelectedCount: () => 6,
@@ -37,7 +38,7 @@ function harness() {
     invalidateCreationReferenceAnalysisRequest() {}, setCreationBranch() {}, setCreationIndustryTemplateValue() {},
     setFrozenCreationPlatformPayload: (value) => { context.payload = value; },
     resetCreationReferenceFilesForRecordReuse: () => { context.state.creationReferenceFiles = []; },
-    resetCreationDraftPreview: () => { context.state.creation.planDirty = true; },
+    resetCreationDraftPreview: () => { context.state.creation.planDirty = true; context.state.creation.draftRevision += 1; },
     applyCreationReferenceFiles: (files) => { context.state.creationReferenceFiles.push(...files); },
     ensureCreationReferenceGenerationFilesReady: async () => {}, analyzeCreationReferenceImages: async () => {},
     setCreationImageCountValue: (count) => { context.count = count; }, renderCreationSizeOptions() {},
@@ -78,6 +79,24 @@ test("快捷套图启动即加锁，准备阶段连点只提交一次", async ()
   release();
   await first;
   assert.equal(context.submissions, 1);
+});
+
+test("快捷套图等待压缩时切换商品资料，旧任务不会提交新商品", async () => {
+  const context = harness();
+  const ready = Promise.withResolvers();
+  const entered = Promise.withResolvers();
+  context.ensureCreationReferenceGenerationFilesReady = () => {
+    entered.resolve();
+    return ready.promise;
+  };
+  const first = context.startQuickSuiteGeneration();
+  await entered.promise;
+  context.resetCreationDraftPreview();
+  context.refs.creationProductNameInput.value = "手套";
+  ready.resolve();
+  await first;
+  assert.equal(context.submissions, undefined);
+  assert.match(context.status, /套图资料已更新/);
 });
 
 for (const failure of ["plan", "queue", "navigation"]) {

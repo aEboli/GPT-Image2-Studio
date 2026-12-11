@@ -6,6 +6,7 @@ import {
   normalizeCreationProductInsights,
 } from "../lib/creation-product-insights.mjs";
 import { buildCreationPlan } from "../lib/creation-planner.mjs";
+import { buildCreationMarketingQualityRequirements } from "../lib/creation-marketing-quality.mjs";
 
 const rawInsights = {
   appearance_locks: [
@@ -49,6 +50,27 @@ test("legacy appearance locks are ignored while sourced appearance facts remain 
   assert.equal(Object.hasOwn(normalized, "appearanceLocks"), false);
   assert.ok(normalized.confirmedFacts.some((fact) => fact.id === "appearance-1"));
   assert.doesNotMatch(buildCreationProductInsightPrompt(normalized), /APPEARANCE LOCK|incorrectly identified red/);
+});
+
+test("batch analysis preserves typed function and sizing evidence and grounds storyboard slots", () => {
+  const normalized = normalizeCreationProductInsights({
+    confirmed_facts: [
+      { id: "heat", text: "手背和五指加热", type: "feature", source: "reference", reference_indexes: [2] },
+      { id: "size", text: "标准款 22 cm × 11 cm", category: "specification", source: "reference", reference_indexes: [3] },
+      { id: "ghost", text: "额外功能", kind: "function", source: "reference", reference_indexes: [8] },
+      { id: "touch", text: "戴手套时可露出拇指和食指", kind: "function", source: "reference", reference_indexes: [1] },
+    ],
+    primary_function_fact_ids: ["size", "ghost", "heat"],
+    storyboard_openings: [
+      { slot: "2", opening: "选对宽度。纸面俯拍两款错位排布，先比较宽度再展示实物。", fact_ids: ["size"] },
+      { slot: 3, opening: "没有依据的分镜", fact_ids: ["ghost"] },
+    ],
+  }, { referenceCount: 4 });
+  assert.deepEqual(normalized.confirmedFacts.map(({ id, kind }) => [id, kind]), [["heat", "function"], ["size", "spec"], ["touch", "function"]]);
+  assert.deepEqual(normalized.storyboardOpenings.map(({ slot, factIds }) => [slot, factIds]), [[2, ["size"]]]);
+  assert.deepEqual(normalized.primaryFunctionFactIds, ["heat"]);
+  const quality = buildCreationMarketingQualityRequirements({ productName: "黑色电热手套", productInsights: normalized });
+  assert.deepEqual(quality.primaryFunctionFactIds, ["heat"]);
 });
 
 test("analysis scenes give separate product-led jobs to suite items", () => {

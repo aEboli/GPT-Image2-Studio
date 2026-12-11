@@ -451,7 +451,7 @@ test("prompt agent request can identify ecommerce creation reference roles", () 
   assert.match(input[0].content[0].text, /电商视觉营销专家/);
   assert.match(input[0].content[0].text, new RegExp(`1 到 ${MAX_CREATION_REFERENCE_IMAGES} 张电商套图参考图`));
   assert.match(input[0].content[0].text, /商品主体|包装清单|结构细节/);
-  assert.match(input[0].content[0].text, /四级类目/);
+  assert.match(input[0].content[0].text, /SHEIN 欧区末级类目名称/);
   assert.deepEqual(input[0].content.slice(1), [
     {
       type: "input_text",
@@ -576,6 +576,22 @@ test("creation reference analysis schema remains compatible with strict structur
   assertStrictJsonObjectSchema(CREATION_REFERENCE_ANALYSIS_JSON_SCHEMA);
 });
 
+test("creation reference analysis preserves facts returned outside product_insights", () => {
+  const fact = { id: "capacity", text: "容量标注为300 mL", kind: "spec", source: "reference", reference_indexes: [1] };
+  const suggestion = { id: "show-capacity", text: "在规格图中标注水壶容量", fact_ids: [fact.id] };
+  const result = extractPromptAgentJson(JSON.stringify({
+    product_name: "蓝色水壶",
+    reference_roles: [{ index: 1, role: "product", note: "蓝色水壶" }],
+    confirmed_facts: [fact],
+    unknowns: ["杯盖密封性未知"],
+    product_insights: { confirmedFacts: [], marketing_recommendations: [suggestion] },
+  }), "", CREATION_REFERENCE_ANALYSIS_MODE);
+
+  assert.deepEqual(result.product_insights, {
+    confirmed_facts: [fact], unknowns: ["杯盖密封性未知"], marketing_recommendations: [suggestion],
+  });
+});
+
 test("creation reference analysis normalizes an evidence-bounded audience strategy", () => {
   const result = extractPromptAgentJson(JSON.stringify({
     summary: "适合通勤场景的便携商品",
@@ -615,6 +631,22 @@ test("creation reference analysis removes sensitive personas and unsupported cla
     audience_strategy: { target_audience: "Black buyers age 25-34", purchase_motivations: ["FDA certified health effects", "$19.99 lowest price", "3x faster", "4.9/5 stars", "over 1 million sold", "销量第一"], purchase_objections: ["patients with diabetes", "Chinese consumers"], desired_outcome: "clinically proven treatment", evidence_basis: [], confidence: "high", source: "analysis-suggestion" }, risks: [],
   }));
   assert.deepEqual(result.audience_strategy, { target_audience: "buyers evaluating this product category", purchase_motivations: [], purchase_objections: [], desired_outcome: "make a confident product choice", evidence_basis: [], confidence: "low", source: "analysis-suggestion" });
+});
+
+test("storyboard planning and repair spell out the nested fields for gateways that ignore the response schema", () => {
+  const storyboard = { sourceIndex: 2, buyingReason: "核对商品细节", signatureVisual: "Gros plan à la lumière latérale", factIds: ["F1"] };
+  const context = { task_count: 6, reuse_analysis: true, storyboard_start: storyboard };
+  for (const repair of [undefined, { target_item_ids: ["second"] }]) {
+    const body = createPromptAgentRequestBody({ mode: "creation-marketing-plan", responsesModel: "deepseek-v4.1-flash",
+      contextPrompt: JSON.stringify({ ...context, repair_request: repair }) });
+    const instruction = body.input[0].content[0].text;
+    assert.match(instruction, /suite_strategy\.functional_proofs/);
+    assert.match(instruction, /"reference_index".*"purpose".*"fact_ids".*"reason"/);
+    assert.match(instruction, /只有主主体时返回 \[\]/);
+    assert.match(instruction, /按 targetLanguage 重写新增画布文案及相关类别名称/);
+    assert.match(instruction, /保留实际型号、尺码代号及按该机位可见的实体原印字和读数/);
+    assert.match(instruction, repair ? /目标条目的 source_index/ : /首图固定放在 items 的第 1 项/);
+  }
 });
 
 test("prompt agent creation reference analysis supports fifteen ordered references", () => {

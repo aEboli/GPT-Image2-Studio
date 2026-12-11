@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 import { createCreationMarketingProgressView } from "../lib/creation-marketing-progress-view.mjs";
 import { isCreationMarketingProgressActive, updateCreationMarketingProgress } from "../lib/creation-marketing-progress.mjs";
 import { createTextModelPreview } from "../lib/text-model-client.mjs";
+import { getCreationItemCardTitle, getCreationItemDisplayTitle } from "../lib/creation-item-display.mjs";
 
 function documentFixture() {
   const document = { createElement: (tag) => {
@@ -231,7 +232,7 @@ test("a missing image frame remains static during generation and exposes no retr
   const extract = (name, next) => source.slice(source.indexOf(`function ${name}(`), source.indexOf(`function ${next}(`));
   const document = documentFixture();
   const context = { document, state: { creation: { generating: true } }, CREATION_PREVIEW_SLOTS: [],
-    getImageUrl: (item) => item.imageUrl || "", getCreationItemDisplayTitle: (item) => item.title,
+    getImageUrl: (item) => item.imageUrl || "", getCreationItemCardTitle, getCreationItemDisplayTitle,
     getCardThumbnailUrl: (item) => item.imageUrl || "",
     setViewportImageSource: (image, source) => { image.src = source; },
     getCreationItemStatusLabel: () => "缺失", getCreationCardDomKey: (item) => item.itemId,

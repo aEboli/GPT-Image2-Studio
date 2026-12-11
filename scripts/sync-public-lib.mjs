@@ -52,6 +52,7 @@ export const PUBLIC_LIB_SYNC_TARGETS = [
   "creation-record-filter.mjs",
   "creation-record-list-model.mjs",
   "creation-record-list-view.mjs",
+  "creation-record-browser.mjs",
   "creation-preview-retention.mjs",
   "creation-paired-subject-units.mjs",
   "creation-platform-policies.mjs",

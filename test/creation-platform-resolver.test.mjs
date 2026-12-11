@@ -371,8 +371,10 @@ resolverTest("image-count overrides preserve the full compatible catalog while l
   const zero = resolver.resolveCreationPlatformPlan({
     platform: "universal",
     setOverrides: { imageCount: 0 },
+    itemOverrides: [{ slotKey: plan.slots[17].slotKey, enabled: true }],
   });
   assert.equal(zero.slots.length, 18);
+  assert.ok(zero.slots.every((slot) => slot.enabled === false));
   assert.equal(zero.items.length, 0);
   assert.equal(zero.carouselImageCount, 0);
 });

@@ -1,6 +1,6 @@
 # GPT-Image2-Studio
 
-[![Version](https://img.shields.io/badge/version-v0.2.158-2563eb.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest) [![CI](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml/badge.svg)](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/Windows-x64-0078d4.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest)
+[![Version](https://img.shields.io/badge/version-v0.2.159-2563eb.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest) [![CI](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml/badge.svg)](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/Windows-x64-0078d4.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest)
 
 **在自己电脑上运行的 AI 图像与视觉创作工作台。**
 
@@ -10,7 +10,7 @@
 
 [下载](https://github.com/aEboli/GPT-Image2-Studio/releases/latest) · [快速开始](#快速开始) · [服务器部署](#linux-服务器) · [配置 API](#配置-api) · [功能](#功能) · [文档](#文档)
 
-当前版本：`v0.2.158`
+当前版本：`v0.2.159`
 
 ![提示词生图工作台](./docs/images/studio-prompt.jpg)
 
@@ -29,8 +29,8 @@
 
 从[最新发行版](https://github.com/aEboli/GPT-Image2-Studio/releases/latest)选择一种方式：
 
-- **[桌面安装包](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Desktop-Setup-v0.2.158-x64.exe)**：安装后，从桌面或开始菜单启动。
-- **[便携 ZIP](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Portable-v0.2.158-x64.zip)**：完整解压后，运行 `GPT-Image2-Studio.exe`。
+- **[桌面安装包](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Desktop-Setup-v0.2.159-x64.exe)**：安装后，从桌面或开始菜单启动。
+- **[便携 ZIP](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Portable-v0.2.159-x64.zip)**：完整解压后，运行 `GPT-Image2-Studio.exe`。
 
 两种方式均自带运行时，无需另装 Node.js。便携版的解压文件需要放在一起。安装、数据位置与构建说明见 [Windows 桌面文档](./docs/windows-desktop.md)。
 
@@ -210,6 +210,7 @@ Studio 需要**自行提供 API 密钥和模型权限**，模型调用费用由�
 | **图片编辑** | 整图与局部编辑、风格迁移、参考图混合、产品结构分解。 |
 | **图片转提示词** | 提取主体、构图和视觉风格，形成可复用的提示词。 |
 | **电商套图** | 规划商品及 SKU 图片，生成整套素材，单独补图与修复。 |
+| **参考图生图** | 上传多张参考图和同一主体的多视角照片，逐张局部替换主体，保留原构图与场景，默认保留原文。可选格式、比例和分辨率，并在资产中查看成品与对应原图。 |
 | **Listing 草稿** | 为勾选记录生成或重新生成，审阅与复制多语言标题和商品文案。 |
 | **写真** | 根据人物、服装、姿态和场景参考生成系列图片。 |
 | **文章插图** | 根据文章内容规划分镜，生成风格一致的插图。 |
@@ -318,6 +319,6 @@ git diff --check
 
 ## 发行版
 
-当前版本说明：[v0.2.158](./docs/releases/v0.2.158.md)。下载与 SHA-256 校验值见 [GitHub Releases](https://github.com/aEboli/GPT-Image2-Studio/releases/latest)；较早记录保留在[发行说明目录](./docs/releases/)和[历史更新记录](./docs/history.zh-CN.md)。
+当前版本说明：[v0.2.159](./docs/releases/v0.2.159.md)。下载与 SHA-256 校验值见 [GitHub Releases](https://github.com/aEboli/GPT-Image2-Studio/releases/latest)；较早记录保留在[发行说明目录](./docs/releases/)和[历史更新记录](./docs/history.zh-CN.md)。
 
 版本格式为 `major.minor.patch`，更新位固定三位数字。小功能更新加 `0.010`，普通更新加 `0.001`；通过 `release:major`、`release:minor`、`release:feature` 或 `release:patch` 配合 `--summary` 维护。正式发布提交和标签需在干净工作树中通过 `npm run check:release:strict`。

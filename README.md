@@ -1,6 +1,6 @@
 # GPT-Image2-Studio
 
-[![Version](https://img.shields.io/badge/version-v0.2.158-2563eb.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest) [![CI](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml/badge.svg)](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/Windows-x64-0078d4.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest)
+[![Version](https://img.shields.io/badge/version-v0.2.159-2563eb.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest) [![CI](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml/badge.svg)](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/Windows-x64-0078d4.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest)
 
 **An AI image and visual production workbench that runs on your computer.**
 
@@ -10,7 +10,7 @@ Create and edit images, plan ecommerce sets, draft multilingual listings, and tu
 
 [Download](https://github.com/aEboli/GPT-Image2-Studio/releases/latest) · [Quick start](#quick-start) · [Server setup](#linux-server) · [API setup](#api-setup) · [Workflows](#workflows) · [Documentation](#documentation)
 
-Current version: `v0.2.158`
+Current version: `v0.2.159`
 
 ![Prompt-to-image workbench](./docs/images/studio-prompt.jpg)
 
@@ -29,8 +29,8 @@ See the [release notes](./docs/releases/v0.2.158.md) for upgrade details and ver
 
 Choose a package from [the latest release](https://github.com/aEboli/GPT-Image2-Studio/releases/latest):
 
-- **[Desktop installer](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Desktop-Setup-v0.2.158-x64.exe)** — install the app and launch it from the desktop or Start menu.
-- **[Portable ZIP](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Portable-v0.2.158-x64.zip)** — extract the entire archive, then run `GPT-Image2-Studio.exe`.
+- **[Desktop installer](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Desktop-Setup-v0.2.159-x64.exe)** — install the app and launch it from the desktop or Start menu.
+- **[Portable ZIP](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Portable-v0.2.159-x64.zip)** — extract the entire archive, then run `GPT-Image2-Studio.exe`.
 
 Both packages include the runtime; no separate Node.js installation is needed. Keep all portable files together. Installation, data paths, and build instructions are in the [Windows desktop guide](./docs/windows-desktop.md).
 
@@ -210,6 +210,7 @@ See [API configuration](./docs/configuration.md) for channel fields, model mappi
 | **Image editing** | Edit a whole image or selected regions; transfer styles, blend references, and decompose product images. |
 | **Image-to-prompt** | Extract reusable subject, composition, and visual-style instructions from a reference. |
 | **Ecommerce sets** | Plan product and SKU images, create a coordinated set, and repair individual results. |
+| **Reference Suite** | Upload reference pages and photos of the same subject from multiple angles. Replace the subject in each reference while preserving its composition, scene, and original text by default. Choose the output format, ratio, and resolution, then compare each result with its reference under Assets. |
 | **Listing drafts** | Generate or regenerate selected records; review and copy multilingual titles and product copy. |
 | **Portraits** | Plan and generate a series from person, clothing, pose, and scene references. |
 | **Article illustrations** | Build a storyboard and coordinated illustrations from article content. |
@@ -318,6 +319,6 @@ Changes to application behavior follow the [OpenSpec and contribution workflow](
 
 ## Releases
 
-Current release notes: [v0.2.158](./docs/releases/v0.2.158.md). Download packages and check their SHA-256 values in [GitHub Releases](https://github.com/aEboli/GPT-Image2-Studio/releases/latest). Older notes remain in the [release archive](./docs/releases/) and [version history](./docs/history.md).
+Current release notes: [v0.2.159](./docs/releases/v0.2.159.md). Download packages and check their SHA-256 values in [GitHub Releases](https://github.com/aEboli/GPT-Image2-Studio/releases/latest). Older notes remain in the [release archive](./docs/releases/) and [version history](./docs/history.md).
 
 Versions use `major.minor.patch` with a three-digit patch segment. Feature releases add `0.010`; ordinary updates add `0.001`. Use the maintained `release:major`, `release:minor`, `release:feature`, or `release:patch` command with `--summary`. A tagged release must pass `npm run check:release:strict` from a clean worktree.

@@ -10,7 +10,7 @@ import { buildCreationRepairPlan } from "../lib/creation-repair.mjs";
 import { buildCreationItemReferenceImages } from "../lib/creation-reference-labels.mjs";
 
 const rule = "white-effect-render";
-const label = "SKU 渲染效果白底图";
+const label = "SKU 功能渲染图";
 const skuInput = (overrides = {}) => ({
   platform: "universal", productName: "旅行水杯", productDescription: "蓝色与红色两个可售款式",
   selectedRoles: ["hero"], skuGenerationRule: rule,
@@ -32,7 +32,7 @@ test("SKU white effect rule is selectable without changing the default", () => {
   assert.equal(CREATION_SKU_GENERATION_RULE_OPTIONS.length, 6);
 });
 
-test("SKU white effect keeps pure white and no new text across visual languages", () => {
+test("SKU render uses product context and no new text across visual languages", () => {
   for (const visualLanguage of CREATION_VISUAL_LANGUAGE_OPTIONS) {
     const plan = buildCreationPlan(skuInput({ visualLanguage: visualLanguage.value }));
     assert.equal(plan.skuGenerationRule, rule);
@@ -40,8 +40,8 @@ test("SKU white effect keeps pure white and no new text across visual languages"
     assert.equal(skuItems(plan).length, 2);
     for (const item of skuItems(plan)) {
       assert.equal(item.textPolicy, "none");
-      assert.equal(item.scenePolicy, "white-background");
-      assert.ok(item.prompt.includes("pure white background (RGB 255/255/255)"));
+      assert.equal(item.scenePolicy, "controlled-context");
+      assert.ok(item.prompt.includes("clean, product-appropriate setting"));
       assert.ok(item.prompt.includes("No added text"));
       assert.ok(item.prompt.includes("without function evidence"));
       assert.ok(item.prompt.includes("Preserve"));
@@ -92,7 +92,7 @@ test("SKU white effect also applies to disabled single-SKU preview prompts", () 
   const item = skuItems(plan)[0];
   assert.equal(item.evidenceBlocked, true);
   assert.equal(item.textPolicy, "none");
-  assert.ok(item.prompt.includes("pure white background (RGB 255/255/255)"));
+  assert.ok(item.prompt.includes("clean, product-appropriate setting"));
 });
 
 test("SKU white effect survives frozen submission queue storage repair and generation", () => {
@@ -109,7 +109,7 @@ test("SKU white effect survives frozen submission queue storage repair and gener
   }
   const item = skuItems(repaired)[0];
   const prompt = buildCreationItemGenerationPrompt(item.prompt, { targetLanguage: "en" }, item);
-  assert.ok(prompt.includes("pure white background (RGB 255/255/255)"));
+  assert.ok(prompt.includes("clean, product-appropriate setting"));
   assert.ok(!prompt.includes("Use concise English for new text"));
   const legacy = buildCreationRepairPlan(normalizeCreationSetManifest({ ...queued, effectivePlan: null }));
   assert.equal(skuItems(legacy)[0].textPolicy, "none");

@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { Jimp } from "jimp";
 
 import { createCreationSetStore } from "../lib/creation-store.mjs";
 import { consumeSse } from "../lib/generation-client.mjs";
@@ -205,7 +206,7 @@ async function createFixture(t) {
     await waitFor(() => messages.some((message) => message.kind === "barrier" && message.id === id), "保存计数同步");
     return messages.filter((message) => message.kind === "saved" && message.file === `${setId}.json`).length;
   }
-  return { seed, start, store, calls, messages, savedCount, upstreamUrl, get peak() { return peak; }, get active() { return active; } };
+  return { seed, start, store, calls, messages, savedCount, outputDir, upstreamUrl, get peak() { return peak; }, get active() { return active; } };
 }
 
 function sendEvent(call, payload) {
@@ -240,6 +241,76 @@ function assertCompleted(request) {
 function progress(request, stage) {
   return request.events.find(({ event, data }) => event === "text_progress" && data.stage === stage)?.data;
 }
+
+test("Listing sends completed set images as visual evidence across both endpoints", { timeout: 30000 }, async (t) => {
+  const fixture = await createFixture(t);
+  const directory = "creation/listing-visual-fixture";
+  await mkdir(join(fixture.outputDir, directory), { recursive: true });
+  for (const [name, color] of [["hero", 0xd02020ff], ["scene", 0x2030d0ff], ["failed", 0x20d030ff]]) {
+    const image = new Jimp({ width: 768, height: 384, color });
+    await writeFile(join(fixture.outputDir, directory, name + ".png"), await image.getBuffer("image/png"));
+  }
+  await writeFile(join(fixture.outputDir, directory, "broken.png"), "not an image");
+  const items = [
+    { itemId: "hero", role: "hero", title: "Gloves at the stable", status: "completed" },
+    { itemId: "scene", role: "scene", title: "Holding horse reins", status: "completed" },
+    { itemId: "failed", role: "scene", title: "Skiing", status: "failed" },
+    { itemId: "broken", role: "scene", title: "Cycling", status: "completed" },
+  ].map((item, slotIndex) => ({
+    ...item, slotIndex, filename: item.itemId + ".png", relativePath: directory + "/" + item.itemId + ".png",
+  }));
+  const visualSetId = "listing-visual";
+  await fixture.seed(visualSetId, { productName: "Heated Gloves", relativeDir: directory, items });
+  await fixture.seed("listing-no-readable-image", { relativeDir: directory, items: items.slice(2) });
+
+  for (const [index, endpointPath] of ["/responses", "/chat/completions"].entries()) {
+    const request = fixture.start(visualSetId, { stream: false, endpointPath });
+    await waitFor(() => fixture.calls.length > index, "image Listing request");
+    const { body } = fixture.calls[index];
+    const parts = body.input?.[0]?.content ?? body.messages?.[0]?.content;
+    assert.ok(Array.isArray(parts), "the upstream request must contain image parts");
+    const prompt = parts[0].text;
+    assert.match(prompt, /primary use scene/iu);
+    assert.match(prompt, /"hero","scene"/u);
+    const images = parts.slice(1);
+    assert.equal(images.length, 2);
+    for (const [imageIndex, part] of images.entries()) {
+      assert.equal(part.type, endpointPath === "/responses" ? "input_image" : "image_url");
+      const url = part.image_url?.url ?? part.image_url;
+      assert.match(url, /^data:image\/jpeg;base64,/u);
+      const raster = await Jimp.read(Buffer.from(url.split(",")[1], "base64"));
+      assert.equal(raster.width, 512);
+      assert.equal(raster.height, 256);
+      const pixel = raster.getPixelColor(0, 0);
+      assert.equal(pixel >>> 24 > ((pixel >>> 8) & 0xff), imageIndex === 0);
+    }
+    const response = fixture.calls[index].response;
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ output_text: JSON.stringify({
+      ...listing,
+      title: "1 Pack Waterproof Heated Gloves for Horseback Riding and Camping",
+      visualUseScene: { activity: "Horseback riding and camping", itemIds: [index === 0 ? "scene" : "broken"] },
+    }) }));
+    await request.done;
+    assertCompleted(request);
+    assert.equal(request.result.listingDrafts[0].evidenceMode, "mixed");
+    assert.deepEqual(request.result.listingDrafts[0].evidence, ["Gloves at the stable", "Holding horse reins"]);
+    assert.match(request.result.listingDrafts[0].title, /horseback riding/iu);
+    assert.equal(/camping/iu.test(request.result.listingDrafts[0].title), index === 0);
+    assert.doesNotMatch(request.result.listingDrafts[0].title, /waterproof/iu);
+    assert.equal(Object.hasOwn(request.result.listingDrafts[0], "visualUseScene"), false);
+  }
+
+  const fallback = fixture.start("listing-no-readable-image", { stream: false });
+  await waitFor(() => fixture.calls.length === 3, "input-only Listing request");
+  assert.equal(typeof fixture.calls[2].body.input, "string");
+  assert.match(fixture.calls[2].body.input, /"evidenceMode": "input-only"/u);
+  succeed(fixture.calls[2]);
+  await fallback.done;
+  assertCompleted(fallback);
+  assert.equal(fallback.result.listingDrafts[0].evidenceMode, "input-only");
+  assert.match(fallback.result.listingDrafts[0].warnings.join(" "), /generated images were unavailable/i);
+});
 
 test("Listing 服务端调度集成（独立端口、临时资产、本机上游）", { timeout: 120000 }, async (t) => {
   await t.test("不同套图与入口共享三个 HTTP 槽位，排队事件携带各自 setId/batchId", async (t) => {

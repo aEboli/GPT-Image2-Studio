@@ -213,6 +213,16 @@ test("local background generate releases request connections and completes throu
   assert.equal(completed.every((task) => /^\d{4}-\d{2}-\d{2}T/.test(task.generationStartedAt)), true);
   assert.equal(completed.every((task) => task.generationStartedAt === task.item?.generationStartedAt), true);
 
+  const repeatedId = jobIds[0];
+  const duplicate = makePromptForm(repeatedId, { imageRoute: "b" });
+  duplicate.set("mode", "image-edit");
+  duplicate.set("prompt", "the other task's edit instruction");
+  const duplicateResponse = await fetch(`${baseUrl}/api/generate`, { method: "POST", body: duplicate });
+  const duplicateEvents = parseSseEvents(await duplicateResponse.text());
+  assert.equal(duplicateEvents.find((event) => event.eventName === "queued")?.payload.task.id, repeatedId);
+  const repeatedTask = (await fetchTasks(baseUrl)).find((task) => task.id === repeatedId);
+  assert.deepEqual(repeatedTask, completed.find((task) => task.id === repeatedId));
+
   const galleryResponse = await fetch(`${baseUrl}/api/gallery`);
   assert.equal(galleryResponse.ok, true);
   const gallery = await galleryResponse.json();

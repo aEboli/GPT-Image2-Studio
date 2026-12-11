@@ -11,12 +11,15 @@ function harness() {
   let currentPlan = { promptPlanningMode: "ai-batch", marketingPlan: { inputFingerprint: "first-plan", variationSeed: "first-seed" } };
   const errors = [], previews = [];
   const scope = {
+    FormData, pendingCreationPlanFingerprints: new Set(),
     state: { creation: { planning: false, planDirty: false, queue: [] } },
-    refs: { creationProductNameInput: { value: "手套" }, creationProductDescriptionInput: { value: "实际商品" } },
+    refs: { creationProductNameInput: { value: "手套" }, creationProductDescriptionInput: { value: "实际商品" }, creationOutputFormatInput: { value: "png" } },
+    appendCurrentConfigToFormData: (data) => data, normalizeOutputFormat: (value) => value,
+    getSelectedImageQuality: () => "high", getSelectedReasoningEffort: () => "high",
     isCreationLogoBatchBranch: () => false, waitForPendingCreationPlanPreview: async () => {},
     clearError: () => {}, setCreationFeedback: () => {}, renderCreationView: () => {},
     isCreationAiMarketingEnabled: () => true, getFrozenCreationEffectivePlan: () => currentPlan,
-    ensureCreationReferenceGenerationFilesReady: async () => {},
+    ensureCreationReferenceGenerationFilesReady: async () => [],
     previewCreationPlan: async (options) => {
       previews.push(options);
       currentPlan = { promptPlanningMode: "ai-batch", marketingPlan: { inputFingerprint: `new-plan-${previews.length}`, variationSeed: `new-seed-${previews.length}` } };
@@ -50,6 +53,25 @@ test("failed fresh planning never enqueues the previously consumed campaign", as
   assert.equal(scope.state.creation.queue.length, 1);
   assert.equal(errors.length, 1);
   assert.match(errors[0], /新方案规划失败/);
+});
+
+test("parallel manual submissions reserve their own plans before references finish preparing", async () => {
+  const { scope, previews, errors } = harness();
+  const preparing = Promise.withResolvers();
+  const entered = Promise.withResolvers();
+  scope.ensureCreationReferenceGenerationFilesReady = () => {
+    entered.resolve();
+    return preparing.promise;
+  };
+  const event = { preventDefault() {} };
+  const first = scope.generate(event);
+  await entered.promise;
+  const second = scope.generate(event);
+  preparing.resolve([]);
+  const jobs = await Promise.all([first, second]);
+  assert.deepEqual(jobs.map((job) => job.formData.seed), ["first-seed", "new-seed-1"]);
+  assert.equal(previews.length, 1);
+  assert.deepEqual(errors, []);
 });
 
 test("manual previews use fresh seeds and frozen submissions retain their own seeds", () => {

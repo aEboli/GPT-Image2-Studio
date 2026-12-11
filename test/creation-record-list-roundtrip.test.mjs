@@ -3,11 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { createContext, runInContext } from "node:vm";
 
-import {
-  buildCreationRecordListModel,
-  createCreationRecordListState,
-  loadMoreCreationRecordListState,
-} from "../lib/creation-record-list-model.mjs";
+import { createCreationRecordBrowser } from "../lib/creation-record-browser.mjs";
 import { createCreationRecordListRow } from "../lib/creation-record-list-view.mjs";
 import {
   filterCreationRecordSetsByFailure,
@@ -59,14 +55,33 @@ class FakeElement {
     this.children = [];
   }
 
+  get firstElementChild() { return this.children[0]; }
+
   append(...children) {
-    this.children.push(...children);
+    for (const child of children) this.insertBefore(child, null);
   }
 
   appendChild(child) {
-    this.children.push(child);
+    this.append(child);
     return child;
   }
+
+  insertBefore(child, anchor) {
+    child.remove?.();
+    const index = anchor ? this.children.indexOf(anchor) : this.children.length;
+    if (child instanceof FakeElement) child.parent = this;
+    this.children.splice(index, 0, child);
+  }
+
+  remove() {
+    if (this.parent) {
+      this.parent.children = this.parent.children.filter((child) => child !== this);
+      this.parent = null;
+    }
+  }
+
+  removeAttribute(name) { this.attributes.delete(name); }
+  querySelector(selector) { return this.querySelectorAll(selector)[0]; }
 
   replaceChildren(...children) {
     this._textContent = "";
@@ -121,22 +136,45 @@ function getSourceSection(source, startMarker, endMarker) {
 
 function createNavigationRuntime(appSource, state, refs, documentRef, referenceNow) {
   const feedback = [];
+
+  const filter = (key) => {
+    const params = Object.fromEntries(new URLSearchParams(key));
+    const keyword = state.creation.sets.filter((set) => set.productName.toLowerCase().includes(params.query));
+    return filterCreationRecordSetsByFailure(
+      filterCreationRecordSetsByTime(keyword, params, referenceNow),
+      params.failure,
+      (set) => set.progress,
+    );
+  };
+  const entries = new Map();
+  const browser = {
+    getList(key) {
+      if (!entries.has(key)) {
+        const matches = filter(key);
+        const limit = state.creation.recordListState.visibleLimit;
+        entries.set(key, { scrollTop: state.creation.recordListScrollTop, page: {
+          sets: matches.slice(0, limit), matched: matches.length, version: "v1",
+          nextOffset: matches.length > limit ? limit : null,
+        } });
+      }
+      return entries.get(key);
+    },
+    getDetail: (id) => ({ set: state.creation.sets.find((set) => set.setId === id) }),
+    targets: async (key) => ({ sets: filter(key), version: "v1" }),
+  };
+  state.activeView = "creation-record";
   const context = createContext({
-    buildCreationRecordListModel,
+    URLSearchParams,
     createCreationRecordListRow,
+    creationRecordBrowser: browser,
+    creationRecordCheckedRows: new Map(),
+    creationRecordRowNodes: new Map(),
+    creationRecordRenderedQuery: "",
+    creationRecordSelectionVersion: null,
+    creationRecordTargetRequest: false,
     document: documentRef,
-    filterCreationRecordSetsByTime: (sets, filters) => (
-      filterCreationRecordSetsByTime(sets, filters, referenceNow)
-    ),
-    filterCreationRecordSetsByFailure,
     formatCreationPlatformLabel: (platform) => String(platform || "").toUpperCase(),
     formatTime: (value) => String(value || "").slice(0, 10),
-    getCreationProgressSummary: (set) => set.progress,
-    getCreationRecordListingMetaLabel: () => "",
-    getCreationRecordSearchText: (set) => [set.productName, set.searchTerms]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase(),
     hasCreationRecordActiveFilters: () => true,
     normalizeCreationRecordDateFilter,
     normalizeCreationRecordFailureFilter,
@@ -144,62 +182,32 @@ function createNavigationRuntime(appSource, state, refs, documentRef, referenceN
     refs,
     setCreationRecordFeedback: (...args) => feedback.push(args),
     state,
+    workbenchTaskRecordRow: null,
   });
   const runtimeSource = [
-    getSourceSection(
-      appSource,
-      "function getCreationRecordKeywordMatchedSets() {",
-      "\nfunction getCreationRecordTimeFilterSnapshot",
-    ),
-    getSourceSection(
-      appSource,
-      "function getCreationRecordTimeFilterSnapshot() {",
-      "\nfunction filterCreationRecordSets",
-    ),
-    getSourceSection(
-      appSource,
-      "function filterCreationRecordSets() {",
-      "\nfunction toggleCreationRecordSelectAll",
-    ),
-    getSourceSection(
-      appSource,
-      "function toggleCreationRecordSelectAll() {",
-      "\nfunction hasCreationRecordActiveFilters",
-    ),
-    getSourceSection(
-      appSource,
-      "function getCreationRecordSelectedSet() {",
-      "\nfunction getCreationRecordDeleteTargetsForMode",
-    ),
-    getSourceSection(
-      appSource,
-      "function getCreationRecordListFilterSignature() {",
-      "\nfunction renderCreationRecordSetList",
-    ),
-    getSourceSection(
-      appSource,
-      "function renderCreationRecordSetList(filteredSets = filterCreationRecordSets()) {",
-      "\nfunction selectCreationRecord",
-    ),
-    getSourceSection(
-      appSource,
-      "function selectCreationRecord(setId) {",
-      "\nasync function openCreationRecordFolder",
-    ),
+    getSourceSection(appSource, "function getCreationRecordPage() {", "\nfunction hasCreationRecordActiveFilters"),
+    getSourceSection(appSource, "function getCreationRecordSelectedRow() {", "\nasync function getCreationRecordDeleteTargetsForMode"),
+    getSourceSection(appSource, "function getCreationRecordListFilterSignature() {", "\nfunction loadCreationRecordDetail"),
+    getSourceSection(appSource, "function selectCreationRecord(setId) {", "\nasync function openCreationRecordFolder"),
   ].join("\n");
 
   runInContext(`${runtimeSource}
     let renderCount = 0;
+    function loadCreationRecordDetail() {}
+    function refreshCreationRecordSets() { renderCreationRecordView(); }
+    function renderList() {
+      renderCreationRecordSetList(creationRecordBrowser.getList(getCreationRecordListFilterSignature()), getCreationRecordSelectedRow());
+    }
     function renderCreationRecordView() {
       renderCount += 1;
-      renderCreationRecordSetList(filterCreationRecordSets());
+      renderList();
     }
     globalThis.creationRecordNavigation = {
-      filterCreationRecordSets,
+      filterCreationRecordSets: () => getCreationRecordPage().sets,
       getCreationRecordListFilterSignature,
       getCreationRecordSelectedSet,
       getRenderCount: () => renderCount,
-      renderCreationRecordSetList,
+      renderCreationRecordSetList: renderList,
       selectCreationRecord,
       toggleCreationRecordSelectAll,
     };
@@ -299,10 +307,7 @@ test("selecting a record preserves the visible list, filters, checks, loaded row
     makeRecord(203, { createdAt: "2026-07-20T08:00:00.000Z" }),
   ];
   const filterSignature = JSON.stringify(["shoe", "recent", "", "all"]);
-  const loadedListState = loadMoreCreationRecordListState(
-    createCreationRecordListState(filterSignature),
-    filterSignature,
-  );
+  const loadedListState = { filterSignature, visibleLimit: 120 };
   const state = {
     assetLoadErrors: { creation: "" },
     assetLoading: { creation: false },
@@ -383,6 +388,7 @@ test("selecting a record preserves the visible list, filters, checks, loaded row
 
   assert.equal(state.creation.recordDetailExpanded, false);
   assert.deepEqual(selectedSnapshot, initialSnapshot);
+  assert.equal(selectedButtons[0], initialButtons[0]);
   assert.equal(refs.creationRecordLoadMoreButton.hidden, false);
   assert.equal(refs.creationRecordLoadMoreButton.textContent, "加载更多（剩余 10）");
   assert.equal(runtime.getRenderCount(), 1);
@@ -404,7 +410,7 @@ test("select-all toggles every filtered record across pagination and preserves h
       recordDetailExpanded: false,
       recordFailureFilter: "all",
       recordListScrollTop: 0,
-      recordListState: createCreationRecordListState(filterSignature),
+      recordListState: { filterSignature, visibleLimit: 60 },
       recordQuery: "shoe",
       recordSetId: matchingRecords[0].setId,
       recordTimeFilter: "all",
@@ -428,14 +434,14 @@ test("select-all toggles every filtered record across pagination and preserves h
   runtime.renderCreationRecordSetList(runtime.filterCreationRecordSets());
   assert.equal(refs.creationRecordSelectAllButton.textContent, "全选");
   assert.equal(refs.creationRecordSelectAllButton.getAttribute("aria-pressed"), "false");
-  runtime.toggleCreationRecordSelectAll();
+  await runtime.toggleCreationRecordSelectAll();
   assert.equal(state.creation.recordCheckedSetIds.length, 131);
   assert.equal(state.creation.recordCheckedSetIds.includes(excludedRecord.setId), true);
   assert.equal(state.creation.recordCheckedSetIds.includes(matchingRecords[129].setId), true);
   assert.equal(refs.creationRecordSelectAllButton.textContent, "取消全选");
   assert.equal(refs.creationRecordSelectAllButton.getAttribute("aria-pressed"), "true");
 
-  runtime.toggleCreationRecordSelectAll();
+  await runtime.toggleCreationRecordSelectAll();
   assert.equal(state.creation.recordCheckedSetIds.length, 1);
   assert.equal(state.creation.recordCheckedSetIds[0], excludedRecord.setId);
   assert.equal(refs.creationRecordSelectAllButton.textContent, "全选");
@@ -473,7 +479,7 @@ test("severe-failure filter combines with keyword and time for the complete reco
       recordDetailExpanded: false,
       recordFailureFilter: "severe",
       recordListScrollTop: 0,
-      recordListState: createCreationRecordListState(filterSignature),
+      recordListState: { filterSignature, visibleLimit: 60 },
       recordQuery: "shoe",
       recordSetId: severeMatch.setId,
       recordTimeFilter: "recent",
@@ -498,13 +504,61 @@ test("severe-failure filter combines with keyword and time for the complete reco
 
   const filteredSets = runtime.filterCreationRecordSets();
   assert.deepEqual(filteredSets.map((set) => set.setId), [severeMatch.setId]);
-  assert.equal(runtime.getCreationRecordListFilterSignature(), filterSignature);
+  assert.match(runtime.getCreationRecordListFilterSignature(), /query=shoe&window=recent&date=&failure=severe/);
   runtime.renderCreationRecordSetList(filteredSets);
   assert.deepEqual(
     getVisibleRecordButtons(list).map((button) => button.dataset.creationRecordSetId),
     [severeMatch.setId],
   );
   assert.equal(refs.creationRecordListSummary.textContent, "已显示 1 / 匹配 1");
+});
+
+test("refresh coalesces requests and keeps successful pages through slow, failed, and out-of-order requests", async () => {
+  const responses = [];
+  const browser = createCreationRecordBrowser({
+    fetchImpl: (path) => new Promise((resolve) => responses.push({ path, resolve })),
+    normalizeDetail: (set) => set,
+  });
+  const send = (index, sets, version = "v1") => responses[index].resolve(Response.json({
+    sets, offset: 0, nextOffset: null, matched: sets.length, version,
+  }));
+  const query = "query=shoe";
+  const first = browser.refresh(query);
+  assert.equal(browser.refresh(query), first);
+  const row = makeRecord(1);
+  send(0, [row]);
+  await first;
+  const previous = browser.getList(query).page.sets;
+
+  const old = browser.refresh(query);
+  const current = browser.refresh("query=hat");
+  assert.equal(browser.getList(query).page.sets, previous);
+  send(2, [makeRecord(2)], "v2");
+  await current;
+  responses[1].resolve(Response.json({ message: "refresh failed" }, { status: 503 }));
+  await old;
+  assert.equal(browser.getList(query).page.sets, previous);
+  assert.equal(browser.getList(query).error, "refresh failed");
+  assert.equal(browser.getList("query=hat").page.sets[0].setId, "set-002");
+
+  const recovery = browser.refresh(query);
+  assert.equal(new URLSearchParams(responses[3].path.split("?")[1]).get("version"), "v1");
+  responses[3].resolve(Response.json({ sets: [], offset: 0, nextOffset: null, matched: 1, version: "v1", unchanged: true }));
+  await recovery;
+  assert.equal(browser.getList(query).error, "");
+  assert.equal(browser.getList(query).page.sets, previous);
+
+  const beforeDelete = browser.refresh(query);
+  browser.remove(new Set([row.setId]));
+  const afterDelete = browser.refresh(query);
+  assert.notEqual(afterDelete, beforeDelete);
+  send(4, [row]);
+  await beforeDelete;
+  assert.equal(browser.getList(query).page.sets.length, 0);
+  assert.equal(browser.refresh(query), afterDelete);
+  send(5, [], "v3");
+  await afterDelete;
+  assert.equal(browser.getList(query).page.version, "v3");
 });
 
 test("creation records show a select-all button beside the paginated list controls", async () => {

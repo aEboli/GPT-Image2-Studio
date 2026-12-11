@@ -78,7 +78,8 @@ test("an out-of-range creation timeout is clamped the same way server.mjs clamps
   assert.equal(resolveCreationUpstreamTimeoutMs({ IMAGE_STUDIO_CREATION_UPSTREAM_TIMEOUT_MS: "7200000" }), CREATION_UPSTREAM_TIMEOUT_CEILING_MS);
   assert.equal(resolveCreationUpstreamTimeoutMs({ IMAGE_STUDIO_CREATION_UPSTREAM_TIMEOUT_MS: "500" }), CREATION_UPSTREAM_TIMEOUT_MS);
   assert.equal(resolveCreationUpstreamTimeoutMs({}), CREATION_UPSTREAM_TIMEOUT_MS);
-  assert.equal(UPSTREAM_STREAM_BODY_TIMEOUT_MS, getUpstreamStreamBodyTimeoutMs({}));
+  assert.equal(getUpstreamStreamBodyTimeoutMs({}), CREATION_UPSTREAM_TIMEOUT_MS + 60_000);
+  assert.equal(UPSTREAM_STREAM_BODY_TIMEOUT_MS, getUpstreamStreamBodyTimeoutMs());
 });
 
 // A dead upstream that never sends headers must still be caught quickly. Five routes

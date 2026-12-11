@@ -7,6 +7,7 @@ import {
   normalizeCreationRecordDeleteSetIds,
   resolveCreationRecordSelectionAfterDelete,
 } from "../lib/creation-record-delete.mjs";
+import * as browserDelete from "../public/lib/creation-record-delete.mjs";
 
 const sets = [
   { setId: "set-a", productName: "商品 A" },
@@ -14,14 +15,29 @@ const sets = [
   { setId: "set-c", productName: "商品 C" },
 ];
 
-test("creation record deletion normalizes a bounded distinct ID batch", () => {
+test("creation record deletion validates and deduplicates set IDs", () => {
   assert.deepEqual(normalizeCreationRecordDeleteSetIds([" set-a ", "set-a", "set-b"]), ["set-a", "set-b"]);
   assert.throws(() => normalizeCreationRecordDeleteSetIds([]), /至少选择一套/u);
   assert.throws(() => normalizeCreationRecordDeleteSetIds("set-a"), /数组/u);
-  assert.throws(
-    () => normalizeCreationRecordDeleteSetIds(["set-a", "set-b"], { maxCount: 1 }),
-    /最多删除 1 套/u,
-  );
+  assert.throws(() => normalizeCreationRecordDeleteSetIds([123]), /字符串/u);
+  assert.throws(() => normalizeCreationRecordDeleteSetIds(["a".repeat(201)]), /过长/u);
+});
+
+test("browser confirms and normalizes all 978 checked or filtered creation sets", () => {
+  const allSets = Array.from({ length: 978 }, (_, index) => ({ setId: `set-${index + 1}` }));
+  const checkedSetIds = allSets.map(({ setId }) => setId);
+
+  for (const mode of ["selected", "filtered"]) {
+    const targets = browserDelete.getCreationRecordDeleteTargets({
+      mode,
+      allSets,
+      filteredSets: allSets,
+      checkedSetIds,
+      hasFilter: true,
+    });
+    assert.equal(browserDelete.buildCreationRecordDeleteConfirmation({ mode, targets }).confirmLabel, "删除 978 套");
+    assert.deepEqual(browserDelete.normalizeCreationRecordDeleteSetIds(targets.map(({ setId }) => setId)), checkedSetIds);
+  }
 });
 
 test("creation record deletion resolves current and checked targets independently", () => {

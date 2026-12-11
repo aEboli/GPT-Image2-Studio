@@ -154,7 +154,7 @@ test("direct generation refreshes a dirty plan before freezing the queued reques
   const app = await readApp();
   const startGeneration = getFunctionSource(app, "startCreationGeneration", "normalizePortraitItemForView");
   const branchPreparation = getFunctionSource(app, "hasPendingCreationBranchGenerationFiles", "hasPendingReferenceAnalysisGenerationFiles");
-  const referencePreparation = getFunctionSource(app, "ensureCreationReferenceGenerationFilesReady", "ensureCreationLogoBatchGenerationFilesReady");
+  const referencePreparation = getFunctionSource(app, "ensureCreationReferenceGenerationFilesReady", "hasPendingCreationReferenceGenerationFiles");
 
   assert.match(startGeneration, /await waitForPendingCreationPlanPreview\(\)/);
   assert.match(startGeneration, /state\.creation\.planDirty[\s\S]*await requestCreationPlanPreview\(\)/);

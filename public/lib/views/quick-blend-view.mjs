@@ -1,5 +1,6 @@
 import { getImageUrl, fetchServerImageAsDataUrl } from "../browser-image-cache.mjs";
 import { sortGalleryItemsByCreatedAtDesc } from "../gallery-organizer.mjs";
+import { getGenerationReferenceFileForRequest } from "../generation-client.mjs";
 import { normalizeGenerationSize } from "../generation-size-options.mjs";
 import { DEFAULT_RESPONSES_MODEL, normalizeImageToolModel } from "../model-defaults.mjs";
 import { normalizeOutputFormat } from "../output-format-options.mjs";
@@ -111,6 +112,7 @@ export function createQuickBlendController(options = {}) {
     normalizeSizeForSelectedRoute = normalizeGenerationSize,
     openLightbox = () => {},
     prepareGenerationReferenceImageFile,
+    applyQueuedJobConfigSnapshot = (job) => job,
     recordJobQueued = () => {},
     renderAll = () => {},
     renderRatioGrid,
@@ -119,7 +121,6 @@ export function createQuickBlendController(options = {}) {
       normalizeGenerationSize(ratioOption?.value, sizeSetting),
     revokeReferencePreview = () => {},
     scheduleGenerationQueue = () => {},
-    setActiveView = () => {},
     setReferencePreviewNavigationContext = () => {},
     showError = () => {},
     stopGenerationLoadingShells = () => {},
@@ -200,10 +201,6 @@ function createQuickBlendItem(group, file) {
   };
 }
 
-function getQuickBlendGenerationFile(item) {
-  return item?.generationFile || item?.file || null;
-}
-
 function hasPendingQuickBlendGenerationFiles() {
   return QUICK_BLEND_GROUPS.flatMap((group) => getQuickBlendGroupFiles(group)).some((item) => item.generationFilePromise);
 }
@@ -233,21 +230,6 @@ function startQuickBlendGenerationCompression(item) {
 
   renderQuickBlendView();
   return item.generationFilePromise;
-}
-
-async function ensureQuickBlendGenerationFilesReady() {
-  const pending = QUICK_BLEND_GROUPS.flatMap((group) => getQuickBlendGroupFiles(group))
-    .map((item) => item.generationFilePromise)
-    .filter(Boolean);
-  if (pending.length === 0) {
-    return;
-  }
-
-  try {
-    await Promise.allSettled(pending);
-  } finally {
-    renderQuickBlendView();
-  }
 }
 
 function applyQuickBlendFiles(group, fileList) {
@@ -522,11 +504,7 @@ function createQuickBlendJobs() {
     quickBlendDImageName: pair.d?.file?.name || "",
     quickBlendLayoutOrder: state.quickBlend.layoutOrder,
     quickBlendPlacementShape: state.quickBlend.placementShape,
-    quickBlendAFile: getQuickBlendGenerationFile(pair.a),
-    quickBlendBFile: getQuickBlendGenerationFile(pair.b),
-    quickBlendCFile: getQuickBlendGenerationFile(pair.c),
-    quickBlendDFile: getQuickBlendGenerationFile(pair.d),
-    referenceFiles: [getQuickBlendGenerationFile(pair.a), getQuickBlendGenerationFile(pair.b), getQuickBlendGenerationFile(pair.c), getQuickBlendGenerationFile(pair.d)].filter(Boolean),
+    referenceFiles: QUICK_BLEND_GROUPS.map((group) => getGenerationReferenceFileForRequest(pair[group])).filter(Boolean),
     hasReferenceImage: true,
     referenceImageName: pair.a.file.name,
     referenceImageNames: [pair.a.file.name, pair.b.file.name, pair.c?.file?.name, pair.d?.file?.name].filter(Boolean),
@@ -1112,27 +1090,24 @@ async function startQuickBlendGeneration() {
     return;
   }
 
-  await ensureQuickBlendGenerationFilesReady();
-  const readyValidation = validateQuickBlendPairs();
-  if (!readyValidation.ok) {
-    state.quickBlend.feedback = readyValidation.message;
-    renderQuickBlendView();
-    return;
-  }
   const jobs = createQuickBlendJobs();
   if (jobs.length === 0) {
     state.quickBlend.feedback = "没有可提交的 A/B 配对。";
     renderQuickBlendView();
     return;
   }
+  const previousPreviewKey = state.quickBlend.previewKey;
+  for (const job of jobs) applyQueuedJobConfigSnapshot(job);
+  await Promise.all(jobs.map(async (job) => {
+    job.referenceFiles = await Promise.all(job.referenceFiles);
+  }));
 
   registerQuickBlendGenerationKeys(jobs.map((job) => makeJobPreviewKey(job.id)));
   state.jobs.unshift(...jobs);
-  state.quickBlend.previewKey = makeJobPreviewKey(jobs[0].id);
+  if (state.quickBlend.previewKey === previousPreviewKey) state.quickBlend.previewKey = makeJobPreviewKey(jobs[0].id);
   jobs.forEach((job) => recordJobQueued(job));
   state.quickBlend.feedback = `已提交 ${jobs.length} 个快速溶图任务。`;
   renderAll();
-  setActiveView("quick-blend");
   scheduleGenerationQueue();
 }
 

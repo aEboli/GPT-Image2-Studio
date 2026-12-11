@@ -53,20 +53,20 @@ import { createCreationMarketingProgressView } from "/lib/creation-marketing-pro
 import { getStudioDensitySettings, getStudioLayoutMode, ALL_VARIABLE_NAMES } from "/lib/studio-density.mjs?v=20260713-cross-device-1";
 import { buildStyleTransferPresetComparisonItem } from "/lib/style-transfer-preset-lightbox.mjs";
 import { buildCreationRecordLightboxItem, normalizeCreationGenerationSnapshotForView } from "/lib/creation-record-lightbox.mjs";
-import { buildCreationRecordDeleteConfirmation, getCreationRecordDeleteTargets, normalizeCreationRecordDeleteSetIds, resolveCreationRecordSelectionAfterDelete } from "/lib/creation-record-delete.mjs?v=20260722-creation-record-delete-flow-1";
+import { buildCreationRecordDeleteConfirmation, normalizeCreationRecordDeleteSetIds, resolveCreationRecordSelectionAfterDelete } from "/lib/creation-record-delete.mjs?v=20260722-creation-record-delete-flow-1";
 import { createCreationTemuExportController } from "/lib/creation-temu-export-ui.mjs";
 import { createTemuWorkbenchLauncher } from "/lib/temu-workbench-launcher.mjs";
 import { createAssetRecordDeleteController } from "/lib/asset-record-delete-controller.mjs?v=20260722-asset-record-delete-1";
 import { createAssetRecordTimeFilterController, getArticleRecordSearchText, getPortraitRecordSearchText } from "/lib/asset-record-time-filter-controller.mjs?v=20260724-asset-record-time-filter-controller-1";
-import { buildCreationRecordTimeFilterOptions, filterCreationRecordSetsByFailure, filterCreationRecordSetsByTime, formatCreationRecordFailureFilterLabel, formatCreationRecordTimeFilterLabel, hasActiveCreationRecordFailureFilter, hasActiveCreationRecordTimeFilter, normalizeCreationRecordDateFilter, normalizeCreationRecordFailureFilter, normalizeCreationRecordTimeFilter } from "/lib/creation-record-filter.mjs?v=20261102-severe-creation-filter-1";
-import { buildCreationRecordListModel, createCreationRecordListState, loadMoreCreationRecordListState } from "/lib/creation-record-list-model.mjs?v=20260807-creation-record-split-workspace-1";
+import { formatCreationRecordFailureFilterLabel, formatCreationRecordTimeFilterLabel, hasActiveCreationRecordFailureFilter, hasActiveCreationRecordTimeFilter, normalizeCreationRecordDateFilter, normalizeCreationRecordFailureFilter, normalizeCreationRecordTimeFilter } from "/lib/creation-record-filter.mjs?v=20261102-severe-creation-filter-1";
+import { createCreationRecordBrowser } from "/lib/creation-record-browser.mjs";
 import { createCreationRecordListRow } from "/lib/creation-record-list-view.mjs?v=20260807-creation-record-split-workspace-1";
-import { ensureLazyViewModule, getMountedLazyViewModule } from "/lib/view-mode-loader.mjs?v=20261016-remove-workbench-1";
+import { ensureLazyViewModule, getMountedLazyViewModule } from "/lib/view-mode-loader.mjs?v=20261126-subject-replacement";
 import { appendBrowserConfigToFormData, getBrowserPrivateConfigRequestPayload, getOrCreateClientSessionId, readBrowserPrivateConfig, restoreDesktopBrowserConfig, saveBrowserPrivateConfig, toPublicBrowserConfig } from "/lib/browser-config.mjs";
 import { cacheBrowserGalleryItem, clearBrowserImageCache, dataUrlToBlob, deleteBrowserCachedGalleryItem, fetchServerImageAsDataUrl, getBrowserCachedImageData, getCardThumbnailUrl, getImageUrl, getServerImageUrl, getServerThumbnailUrl, getThumbnailUrl, isCacheableBrowserImageUrl, isSvgImage, mergeServerAndBrowserGalleryItems, readBrowserCachedGalleryItems } from "/lib/browser-image-cache.mjs";
 import { createImageEditShellBridge } from "/lib/image-edit-shell-bridge.mjs";
 import { createCreationLogoLibraryController } from "/lib/creation-logo-library.mjs";
-import { consumeSse, requestGenerationStream } from "/lib/generation-client.mjs";
+import { consumeSse, getGenerationReferenceFileForRequest, requestGenerationStream } from "/lib/generation-client.mjs";
 import { createConfigModelPickerController } from "/lib/config-model-picker.mjs";
 import { createDirectImageModelMappingView } from "/lib/direct-image-model-mapping-view.mjs";
 import { resolveDirectImageModelMapping } from "/lib/direct-image-model-mapping.mjs";
@@ -116,16 +116,16 @@ import { bindCreationReferenceDrag, reorderCreationReferenceFiles } from "/lib/c
 import { isCreationSubjectReferenceRole } from "/lib/creation-reference-roles.mjs";
 import { applyCreationReferenceCoverageRolePlan, normalizeCreationCoverageFields, toggleCreationSelectedRoles } from "/lib/creation-reference-coverage.mjs?v=20260703-latest-restore-1";
 import { applyCreationReferenceAnalysisProductNameValue, buildCreationReferenceAnalysisAppliedFeedbackMessage, buildCreationReferenceAnalysisCategoryMatchText, getCreationReferenceAnalysisCategoryProductName, getCreationReferenceAnalysisDisplayRoleLabel, getCreationReferenceAnalysisGroupedSubjectUnitCount, getCreationReferenceAnalysisRoleCorrectionReason, getCreationReferenceAnalysisSubjectUnitResolution, normalizeCreationReferenceAnalysisUnitCountNote, resolveCreationReferenceAnalysisCategoryValue, resolveCreationReferenceAnalysisContextCategoryValue, shouldDowngradeReferenceProductAnalysisRole } from "/lib/creation-reference-analysis-view.mjs?v=20261024-pair-unit-1";
-import { createCreationListingController, getCreationRecordListingMetaLabel, getCreationListingSearchValues, normalizeCreationListingDraftForView, renderCreationListingDrafts } from "/lib/creation-listing-view.mjs?v=20261102-listing-german-1";
-import { getCreationItemDisplayTitle, getCreationMarketingDisplayItems } from "/lib/creation-item-display.mjs";
+import { createCreationListingController, normalizeCreationListingDraftForView, renderCreationListingDrafts } from "/lib/creation-listing-view.mjs?v=20261102-listing-german-1";
+import { getCreationItemCardTitle, getCreationItemDisplayTitle, getCreationItemMarketingBriefRows, getCreationMarketingDisplayItems } from "/lib/creation-item-display.mjs";
 import { getCreationSetLanguageLabel } from "/lib/creation-set-language.mjs";
 import { getCreationAutoRepairNotice, getCreationAutoRepairableItems, getCreationCompletionFeedback, getCreationIncompleteItems, shouldAutoRepairCreationSet } from "/lib/creation-auto-repair.mjs?v=20260829-generation-schedule-1";
 import { getRequeueNotice } from "/lib/generation-item-retry.mjs";
-import { CREATION_MARKETING_BATCH_CONCURRENCY, canContinueCreationMarketingBatch, cancelPendingCreationMarketingBatch, createCreationMarketingBatchState, getCreationMarketingBatchElapsedMs, getCreationMarketingBatchScheme, getCreationMarketingBatchVariationSeed, normalizeCreationMarketingBatchCopies, normalizeCreationMarketingBatchSchemeCount, pausePendingCreationMarketingBatch, runCreationMarketingBatch } from "/lib/creation-marketing-batch.mjs";
+import { CREATION_MARKETING_BATCH_CONCURRENCY, canContinueCreationMarketingBatch, cancelPendingCreationMarketingBatch, createCreationMarketingBatchState, getCreationMarketingBatchElapsedMs, getCreationMarketingBatchScheme, getCreationMarketingBatchVariationSeed, normalizeCreationMarketingBatchCopies, normalizeCreationMarketingBatchImageCount, normalizeCreationMarketingBatchSchemeCount, pausePendingCreationMarketingBatch, runCreationMarketingBatch } from "/lib/creation-marketing-batch.mjs";
 import { canRepairCreationItem as canRepairCreationItemFromQueue, isCreationItemRepairActive as isCreationItemRepairActiveInQueue, queueCreationItemRepair as queueCreationItemRepairInState, removeQueuedCreationItemRepair, shiftNextQueuedCreationItemRepair } from "/lib/creation-item-repair-queue.mjs";
 import { cloneCreationPlanValue, createCreationPlanPreviewRequestCoordinator, createCreationPlatformPayloadSnapshot, deepFreezeCreationPlanValue, formatCreationPlanWarning, getCreationCompatibleImageTypeState, getCreationEditablePlanDisplayCounts, getCreationSetPlanSource, getVisibleCreationPlanWarnings, mergeCreationPlatformSetParameters, resolveCreationDisplayedPlanContext, resolveCreationPlatformImageCountState, resolveCreationSelectedRolesSubmission, shouldDisableCreationGenerateButton, updateCreationPlatformItemOverride } from "/lib/creation-browser-plan-state.mjs";
 import { normalizeCreationModuleEnabled, resolveCreationPlanCounts } from "/lib/creation-plan-counts.mjs";
-import { buildCreationQueuedRepairFormData, buildCreationQueuedSet as buildCreationQueuedSetFromState, createCreationQueueJob, getActiveCreationQueueJob as getActiveCreationQueueJobFromState, getCreationQueueJobs as getCreationQueueJobsFromState, getCreationRepairTargetSet as getCreationRepairTargetSetFromState, getPendingCreationQueueCount as getPendingCreationQueueCountFromState, getSelectedCreationQueueJob as getSelectedCreationQueueJobFromState, renderCreationQueueStrip as renderCreationQueueStripView, runCreationQueuedJob as runCreationQueuedJobFromQueue, scheduleCreationGenerationQueue as scheduleCreationGenerationQueueFromState, selectCreationQueueJob as selectCreationQueueJobInState, shouldSyncCreationQueueJobCurrentSet, syncActiveCreationQueueSet as syncActiveCreationQueueSetInState } from "/lib/creation-suite-queue.mjs?v=20261102-creation-render-1";
+import { buildCreationQueuedRepairFormData, buildCreationQueuedSet as buildCreationQueuedSetFromState, createCreationQueueJob, getActiveCreationQueueJob as getActiveCreationQueueJobFromState, getCreationQueueJobs as getCreationQueueJobsFromState, getCreationRepairTargetSet as getCreationRepairTargetSetFromState, getPendingCreationQueueCount as getPendingCreationQueueCountFromState, getSelectedCreationQueueJob as getSelectedCreationQueueJobFromState, renderCreationQueueStrip as renderCreationQueueStripView, runCreationQueuedJob as runCreationQueuedJobFromQueue, scheduleCreationGenerationQueue as scheduleCreationGenerationQueueFromState, selectCreationQueueJob as selectCreationQueueJobInState, shouldSyncCreationQueueJobCurrentSet, syncActiveCreationQueueSet as syncActiveCreationQueueSetInState } from "/lib/creation-suite-queue.mjs?v=20261210-stream-responsiveness";
 import { DEFAULT_PORTRAIT_ACCESSORY_ASSETS, PORTRAIT_ACCESSORY_ASSET_CATEGORIES, getPortraitAccessoryAssetFileDescriptor } from "/lib/portrait-accessory-assets.mjs?v=20260528-portrait-assets-sort-1";
 import { createDefaultPortraitLocationState, createPortraitLocationSelectorController } from "/lib/portrait-location-selector.mjs?v=20260527-portrait-location-1";
 import { getLegacyPromptAgentTemplatePrompt, getPromptAgentDisplayName, getPromptAgentTemplateDisplayName, isStructuredImagePromptJson } from "/lib/prompt-agent-display-name.mjs?v=20261024-prompt-name-anchor-1";
@@ -189,6 +189,7 @@ const DEFAULT_LIMITS = { maxParallelTasksPerSession: 15, maxReferenceImages: 15,
 const CREATION_IMAGE_COUNT_OPTIONS = [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 const DEFAULT_PROMPT_ENHANCE_TEXT = "Quality only; original prompt and references take priority. 8K ultra-HD look, clear subject, precise focus, natural edges, style-faithful detail, smooth gradients, clean tonal separation. Reduce unintended blur, aliasing, banding, compression artifacts, oversharpening, repeated details. Preserve subject, identity, count, composition, proportions, text, style, color, lighting, materials, intentional blur/grain/pixel art/minimalism. Add no objects, details or quality labels. Size follows settings."; function buildPromptModePrompt() { const prompt = refs.promptInput.value.trim(); if (!state.promptEnhanceEnabled) { return prompt; } const enhanceText = String(refs.promptEnhanceInput?.value || "").trim(); return enhanceText ? `${prompt}${enhanceText.startsWith(",") ? "" : "\n\n"}${enhanceText}` : prompt; } function syncPromptEnhanceMode() { refs.promptEnhanceToggle.classList.toggle("is-active", state.promptEnhanceEnabled); refs.promptEnhanceToggle.setAttribute("aria-checked", String(state.promptEnhanceEnabled)); refs.promptEnhanceToggle.querySelector("small").textContent = getUiLanguageText(state.promptEnhanceEnabled ? "promptEnhanceOn" : "promptEnhanceOff"); refs.promptEnhanceField.classList.toggle("hidden", !state.promptEnhanceEnabled); scheduleStudioPromptFillSync(); } function togglePromptEnhanceMode() { state.promptEnhanceEnabled = !state.promptEnhanceEnabled; syncPromptEnhanceMode(); if (state.promptEnhanceEnabled) { refs.promptEnhanceInput.focus(); } }
 const PROMPT_TEMPLATE_STORAGE_KEY = "image-studio-prompt-templates-v2";
+const PROMPT_DRAFT_STORAGE_KEY = "image-studio-prompt-draft-v1";
 const PROMPT_TEMPLATE_DISMISSED_HISTORY_KEY = "image-studio-prompt-template-dismissed-history-v1";
 const PROMPT_TEMPLATE_LIBRARY_ASSET_VERSION = "20261024-prompt-library-json-lines-1";
 let promptTemplateLibrarySearchTimer = 0;
@@ -432,6 +433,7 @@ const UI_LANGUAGE_TEXT = {
   en: { activityLog: "Generation Log", activityLogAllPanels: "All Panels", activityLogPanels: "Generation log panels", apiBookExpand: "Show saved APIs", apiBookEmpty: "No saved APIs yet", apiBookRemove: "Delete this API", baseUrl: "Base URL", brandSubtitle: "AI image workflow", close: "Close", config: "Settings", configApi: "Configure API", configSaved: "Config saved", configTitle: "Connection Settings", configUnsaved: "Config not saved", connectionBusy: "Concurrent {running}/{max} · Queue {queued}", connectionOpen: "open API and log", connectionSection: "Request Channel", connectionStatusEmpty: "API/Log missing", connectionStatusEntry: "API, Log", delete: "Delete", directEndpointSuffix: "Direct mode endpoint suffix", directMode: "Direct Mode", download: "Download", endpointUrl: "Endpoint", expandModels: "Show available models", fetchModels: "Fetch Models", fetchModelsLoading: "Fetching...", fit: "Fit", functionMenu: "Function menu", fullUrl: "Full URL", generate: "Generate", generateTitle: "Generate (Ctrl+Enter)", generationRouteLabel: "Image request mode", globalNav: "Global navigation", imageModel: "Image Model", imageToolModel: "Image Tool Model", imageToolModelHint: "Route mode uses this model for the image_generation tool in Responses requests. Default gpt-image-2; sunburst is more precise for edits, flare is faster.", keepSavedKey: "Keep saved key", languageEn: "English UI", languageSwitch: "Switch interface language", languageZh: "Simplified Chinese UI", menuArticleIllustration: "Article Illustration", menuArticleRecord: "Article Records", menuAssetTools: "Asset Tools", menuCreation: "Product Suite", menuCreationRecord: "Suite Records", menuCreateTools: "Creation Tools", menuGallery: "Gallery", menuImageCompress: "Image Compress", menuImageDecomposition: "Image Decomposition", menuImageEdit: "Image Edit", menuPortrait: "Portrait Mode", menuPortraitRecord: "Portrait Records", menuPpt: "PPT Generation", menuPptRecord: "PPT Records", menuPromptStudio: "Prompt to Image", menuQuickBlend: "Quick Blend", menuReferenceAnalysis: "Reference Analysis", menuSectionAssets: "Assets", menuSectionCreate: "Creation", menuSectionSettings: "Settings", menuSettings: "Settings", menuStyleTransfer: "Style Transfer", menuTools: "Tools", modeDirect: "Direct Mode", modeProtocol: "Gemini Model", modeRoute: "Route Mode", modelFetchBusy: "Fetching model list...", modelFetchFailed: "Failed to fetch model list.", modelFetchSuccess: "Fetched {count} callable models.", modelNoCallable: "No callable models found.", modelNoMatch: "No matching models", modelNoMatchWithQuery: "No matching models: {query}", modelTestBusy: "Testing connection...", modelTestSuccess: "Connection test succeeded. Found {count} models.", navAssets: "Assets", navCreate: "Create", navSettings: "Settings", notSaved: "Not saved", openOutput: "Open Output", outputFormat: "Output Format", parameters: "Parameters", previewIdleDetail: "Generation log is in Settings. Use the filmstrip below to switch results.", previewIdleEyebrow: "Output Preview", previewIdleTitle: "Generated results update here in real time.", previewWaiting: "Waiting", prompt: "Prompt", promptAgent: "Image to Prompt", promptCounterSuffix: "chars", promptEnhance: "Enhance Mode", promptEnhanceAria: "Toggle prompt enhancement mode", promptEnhanceField: "Enhancement Prompt", promptEnhanceOff: "Off", promptEnhanceOn: "On", promptPlaceholder: "Describe the image you want, or upload references first and describe the edit direction.", promptTemplate: "Prompt templates", protocolHint: "Gemini image models use an OpenAI-compatible image generation protocol. Base URL usually ends at /v1; requests go to /images/generations.", protocolImageModel: "Image Model", protocolMode: "Gemini Model", quality: "Quality", "ratio.1:1": "Ecommerce, Avatar, Social · Square 1:1", "ratio.1:2": "Long Poster · Portrait 1:2", "ratio.1:3": "Tall Ad · Portrait 1:3", "ratio.2:1": "Banner · Landscape 2:1", "ratio.2:3": "Vertical Photo · Portrait 2:3", "ratio.3:1": "Ultrawide Ad · Landscape 3:1", "ratio.3:2": "Photography · Landscape 3:2", "ratio.3:4": "Poster, Portrait · Portrait 3:4", "ratio.4:3": "PPT, Web Graphic · Landscape 4:3", "ratio.4:5": "Instagram Post · Portrait 4:5", "ratio.5:4": "Product Display · Landscape 5:4", "ratio.9:16": "Short Video Cover, Wallpaper · Portrait 9:16", "ratio.9:21": "Tall Scroll Image · Portrait 9:21", "ratio.16:9": "Cover, YouTube · Landscape 16:9", "ratio.21:9": "Ultrawide Banner · Landscape 21:9", ratioLandscape: "Landscape", ratioPortrait: "Portrait", ratioSquare: "Square", reasoningEffort: "Reasoning", reference: "Reference", referenceUploadAction: "Upload Reference", referenceUploadTitle: "Drop images or click to upload", responsesModel: "Responses Model", routeEndpointSuffix: "Route mode endpoint suffix", routeMode: "Route Mode", save: "Save", schedulingSection: "Generation Scheduling", schedulingLockNote: "Generation tasks are running or queued, so the scheduling parameters cannot be changed right now. They unlock automatically once every task finishes.", concurrencyLabel: "Request Concurrency", concurrencyUnit: "requests", concurrencyHint: "The total number of generation requests that may run at once in one session. Default 20, range 1 to 50. Lowering it eases upstream pressure and reduces rate limiting and timeouts; raising it is faster but reaches limits sooner.", size: "Size", startDelayHint: "Interval between adjacent upstream submissions in one session. Default 1000 ms, range 200 to 5000 ms. A larger interval is gentler on a rate-limited upstream but starts the last image later.", startDelayLabel: "Task Submit Interval", startDelayUnit: "ms", sizeMax: "Max", testConnection: "Test Connection", testConnectionLoading: "Testing...", themeDark: "Dark theme", themeLight: "Light theme", themeMenu: "Theme color", themeToDark: "Switch to dark theme", themeToLight: "Switch to light theme", thumbnailEmpty: "No thumbnails", thumbnailFailed: "Thumbnail load failed", thumbnailLoading: "Loading thumbnails", timelineNoErrors: "No errors", timelineWaitingResult: "Waiting for result", timelineWaitingTask: "Waiting for task", toolModel: "Tool Model", toolModelAndQuality: "Tool model and quality", toolModelMeta: "Tool model", view: "View", visionTextModel: "Vision/Text Model" },
 };
 Object.assign(UI_LANGUAGE_TEXT["zh-CN"], {
+  menuReferenceSuite: "参考图生图", menuReferenceSuiteRecord: "参考图生图记录",
   activeCall: "当前调用",
   activeCallMeta: "当前生图调用",
   background: "背景",
@@ -441,6 +443,7 @@ Object.assign(UI_LANGUAGE_TEXT["zh-CN"], {
   transparentBackgroundAria: "启用透明背景",
 });
 Object.assign(UI_LANGUAGE_TEXT.en, {
+  menuReferenceSuite: "Reference Suite", menuReferenceSuiteRecord: "Reference Suite Records",
   activeCall: "Active call",
   activeCallMeta: "Current image call",
   background: "Background",
@@ -624,8 +627,8 @@ const TOPBAR_REVEAL_EDGE_PX = 16;
 const WORKSPACE_BOTTOM_GAP_PX = 2;
 const APP_TOOLTIP_TRIGGER_SELECTOR = "[data-tooltip]";
 const PPT_SOURCE_MODES = new Set(["upload", "text", "topic"]);
-const CREATE_VIEW_IDS = new Set(["studio", "style-transfer", "reference-analysis", "image-decomposition", "image-edit", "quick-blend", "image-compress", "creation", "portrait", "article-illustration", "ppt", "quick-suite"]);
-const ASSET_VIEW_IDS = new Set(["gallery", "article-record", "ppt-record", "creation-record", "portrait-record"]);
+const CREATE_VIEW_IDS = new Set(["studio", "style-transfer", "reference-analysis", "image-decomposition", "image-edit", "quick-blend", "image-compress", "creation", "portrait", "article-illustration", "ppt", "quick-suite", "reference-suite"]);
+const ASSET_VIEW_IDS = new Set(["gallery", "article-record", "ppt-record", "creation-record", "portrait-record", "reference-suite-record"]);
 // Accent families: same-family views share one --accent, resolved by the
 // [data-view-family] rules in styles.css (just after the two theme blocks).
 // A view missing from this table falls back to "create", which is the base
@@ -643,6 +646,8 @@ const VIEW_ACCENT_FAMILIES = {
   portrait: "suite",
   ppt: "suite",
   "quick-suite": "suite",
+  "reference-suite": "suite",
+  "reference-suite-record": "archive",
   "article-illustration": "suite",
   gallery: "archive",
   "article-record": "archive",
@@ -666,7 +671,20 @@ let galleryScrollObserver = null;
 let generationTaskPollTimer = 0;
 let appTooltipTrigger = null;
 let appTooltipDescribedBy = "";
-let creationRecordRefreshPromise = null;
+const creationRecordBrowser = createCreationRecordBrowser({
+  fetchImpl: (...args) => fetch(...args),
+  normalizeDetail: normalizeCreationSetForView,
+});
+const creationRecordCheckedRows = new Map();
+const creationRecordRowNodes = new Map();
+let creationRecordRenderedQuery = "";
+let creationRecordRefreshTimer;
+let creationRecordTargetRequest = false;
+let creationRecordSelectionVersion;
+let creationRecordRenderedDetail;
+let creationRecordRenderedDetailExpanded;
+let creationRecordRenderedFilters;
+let creationRecordRefreshFeedback = "";
 let creationRecordDeleteRestoreFocus = null;
 let portraitRecordRefreshPromise = null;
 let promptCopyFeedbackTimer = 0;
@@ -742,8 +760,6 @@ const state = {
     recordDeleteBusy: false,
     recordDeleteRequest: null,
     recordDetailExpanded: false,
-    recordListScrollTop: 0,
-    recordListState: createCreationRecordListState(),
     recordSetId: "",
     recordTemuExportBusy: false,
     repairingItemId: "",
@@ -795,9 +811,7 @@ const state = {
     running: false,
   },
   creationIndustryTemplateBrowser: {
-    level1: "",
-    level2: "",
-    level3: "",
+    parentId: "0",
   },
   creationReferencePreviewItem: null,
   creationRoleSelectionManuallyEdited: false,
@@ -925,7 +939,6 @@ const state = {
     generationItems: {},
     previewKey: "",
   },
-  referenceCompressionRunning: false,
   referenceFiles: [],
   imageDecompositionPreviewItem: null,
   imageEditPreviewItem: null,
@@ -1092,6 +1105,7 @@ const refs = {
   creationMarketingBatchToggle: document.querySelector("#creationMarketingBatchToggle"),
   creationMarketingBatchConfig: document.querySelector("#creationMarketingBatchConfig"),
   creationMarketingBatchDirectionInput: document.querySelector("#creationMarketingBatchDirectionInput"),
+  creationMarketingBatchImageCountInput: document.querySelector("#creationMarketingBatchImageCountInput"),
   creationMarketingBatchCountInput: document.querySelector("#creationMarketingBatchCountInput"),
   creationMarketingBatchCopiesInput: document.querySelector("#creationMarketingBatchCopiesInput"),
   creationMarketingBatchEstimate: document.querySelector("#creationMarketingBatchEstimate"),
@@ -2328,6 +2342,7 @@ function toggleUiTheme() {
   setUiTheme(state.uiTheme === "light" ? "dark" : "light");
 }
 function getViewFromHash() {
+  if (window.location.hash === "#reference-suite" || window.location.hash === "#reference-suite-record") return window.location.hash.slice(1);
   if (window.location.hash === "#style-transfer") {
     return "style-transfer";
   }
@@ -2380,6 +2395,7 @@ function getViewFromHash() {
 }
 function syncHash(view) {
   const nextHash =
+    view === "reference-suite" || view === "reference-suite-record" ? "#" + view :
     view === "portrait" ? "#portrait" : view === "creation" ? "#creation" : view === "style-transfer"
         ? "#style-transfer"
           : view === "reference-analysis"
@@ -2465,11 +2481,14 @@ async function ensureActiveViewModule(view) {
         normalizeSizeForSelectedRoute,
         openLightbox,
         prepareGenerationReferenceImageFile,
+        applyQueuedJobConfigSnapshot,
         recordJobQueued,
         renderAll,
         renderRatioGrid,
         renderers: VIEW_RENDERERS,
         renderSizeOptions,
+        getVisibleRatios,
+        appendCurrentConfigToFormData,
         resolveGenerationSizeForSelectedRoute,
         revokeReferencePreview,
         scheduleGenerationQueue,
@@ -2524,24 +2543,259 @@ function clearError() {
   refs.errorBanner.classList.add("hidden");
 }
 const overlayFocusTriggers = new Map();
+const workbenchTasks = document.getElementById("workbenchTasks");
+const workbenchTasksButton = document.getElementById("openWorkbenchTasks");
+const workbenchTaskList = document.getElementById("workbenchTaskList");
 function captureOverlayTrigger(name) {
   const active = document.activeElement;
-  if (active instanceof HTMLElement && document.contains(active)) {
-    overlayFocusTriggers.set(name, active);
-  }
+  overlayFocusTriggers.set(name, {
+    trigger: active,
+    menu: active?.closest("[data-nav-section]")?.querySelector("[data-nav-menu]"),
+  });
 }
-function focusOverlayTarget(target) {
+function isOverlayFocusTarget(target) {
+  return target instanceof HTMLElement && target.isConnected && !target.matches(":disabled") &&
+    !target.closest("[inert], [aria-hidden='true']") && target.getClientRects().length > 0 &&
+    getComputedStyle(target).visibility === "visible";
+}
+function focusOverlayTarget(...targets) {
   window.requestAnimationFrame(() => {
-    if (target instanceof HTMLElement && document.contains(target)) {
+    for (const target of targets) {
+      if (!isOverlayFocusTarget(target)) continue;
       target.focus({ preventScroll: true });
+      if (document.activeElement === target) break;
     }
   });
 }
 function restoreOverlayTriggerFocus(name) {
-  const trigger = overlayFocusTriggers.get(name);
+  const entry = overlayFocusTriggers.get(name);
   overlayFocusTriggers.delete(name);
-  if (trigger instanceof HTMLElement && document.contains(trigger)) {
-    focusOverlayTarget(trigger);
+  const globalEntry = { config: refs.connectionStatus, "prompt-agent": document.querySelector('[data-nav-menu="create"]'), tasks: workbenchTasksButton }[name];
+  const main = document.querySelector(".view-root");
+  const heading = main?.querySelector("[data-view-panel]:not(.hidden) :is(h1, h2)");
+  if (heading && !heading.hasAttribute("tabindex")) heading.tabIndex = -1;
+  focusOverlayTarget(entry?.trigger, entry?.menu, globalEntry, heading, main);
+}
+function containWorkbenchTab(event) {
+  const open = (node) => node.getAttribute("aria-hidden") === "false";
+  const surface = [refs.referencePreviewViewer, refs.promptAgentImageViewer, refs.promptAgentModal, workbenchTasks, refs.lightbox, refs.configDrawer]
+    .find((node) => node && open(node));
+  const panel = surface?.querySelector('[role="dialog"]');
+  if (!panel || event.defaultPrevented) return;
+  const stops = [...panel.querySelectorAll("button, input, select, textarea, a[href], summary, [tabindex], [contenteditable='true']")]
+    .filter((target) => (target.tabIndex >= 0 || (target.matches("summary, [contenteditable='true']") && !target.hasAttribute("tabindex"))) && isOverlayFocusTarget(target));
+  const first = stops[0];
+  const last = stops.at(-1);
+  const active = document.activeElement;
+  const edge = event.shiftKey ? first : last;
+  if (!panel.contains(active) || active === edge || !first) {
+    event.preventDefault();
+    const target = (event.shiftKey ? last : first) || panel;
+    target.focus();
+  }
+}
+
+const WORKBENCH_TASK_VIEWS = {
+  studio: ["提示词生图", "Prompt to Image"],
+  "style-transfer": ["风格迁移", "Style Transfer"],
+  "reference-analysis": ["融图分析", "Reference Analysis"],
+  "image-decomposition": ["拆图分析", "Image Decomposition"],
+  "image-edit": ["图片编辑", "Image Editor"],
+  "quick-blend": ["快速溶图", "Quick Blend"],
+  creation: ["商品套图", "Product Suite"],
+};
+const WORKBENCH_TASK_STATUSES = {
+  queued: ["排队中", "Queued"], running: ["进行中", "Running"],
+  partial: ["部分失败", "Partial failure"], failed: ["失败", "Failed"],
+  completed: ["已完成", "Completed"], canceled: ["已取消", "Canceled"],
+};
+const workbenchLocalResults = new Map();
+const workbenchTaskRows = new Map();
+let workbenchTaskFrame = 0;
+let workbenchTaskSyncFailed = false;
+let workbenchTaskUnavailableView = "";
+let workbenchTaskNavigation = null;
+let workbenchTaskRecordRow = null;
+
+function summarizeWorkbenchImageTask(job) {
+  const status = { completed: "completed", error: "failed", canceled: "canceled" }[job.status] ||
+    (job.statusStage === "queued" || (!job.status && !job.started) ? "queued" : "running");
+  const mode = job.mode || job.generationMode;
+  return { id: job.id, view: Object.hasOwn(WORKBENCH_TASK_VIEWS, mode) && mode !== "creation" ? mode : "studio",
+    status, at: job.createdAt, filename: job.item?.filename || "" };
+}
+
+function rememberWorkbenchImageResult(job, status, item) {
+  if (!job?.id) return;
+  workbenchLocalResults.set(job.id, summarizeWorkbenchImageTask({ ...job, status, item }));
+  while (workbenchLocalResults.size > 50) workbenchLocalResults.delete(workbenchLocalResults.keys().next().value);
+  scheduleWorkbenchTasksRender();
+}
+
+function getWorkbenchTaskEntries() {
+  const images = new Map(state.jobs.map((job) => [job.id, summarizeWorkbenchImageTask(job)]));
+  for (const task of state.generationTasks) images.set(task.id, summarizeWorkbenchImageTask(task));
+  for (const [id, result] of workbenchLocalResults) {
+    const entry = images.get(id);
+    if (!entry || entry.status === "queued" || entry.status === "running") images.set(id, result);
+  }
+  const entries = [...images.values()].map((entry) => ({ ...entry, key: "image:" + entry.id }));
+  for (const job of getCreationQueueJobs()) {
+    const set = job.set;
+    const items = (set?.items || []).filter((item) => !item.evidenceBlocked && item.status !== "skipped");
+    const completed = items.filter((item) => item.status === "completed").length;
+    const failed = items.filter((item) => item.status === "failed").length;
+    const status = job.status === "running" || job.status === "queued" ? job.status :
+      failed && completed ? "partial" : failed || job.status === "failed" ? "failed" : "completed";
+    entries.push({ key: "suite:" + job.id, id: job.id, view: "creation", status, at: job.createdAt || set?.createdAt,
+      setId: set?.setId, progress: items.length ? completed + " / " + items.length : "" });
+  }
+  return entries.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+}
+
+function scheduleWorkbenchTasksRender() {
+  if (workbenchTaskFrame) return;
+  workbenchTaskFrame = window.requestAnimationFrame(() => {
+    workbenchTaskFrame = 0;
+    renderWorkbenchTasks();
+  });
+}
+
+function renderWorkbenchTasks() {
+  const english = state.uiLanguage === "en";
+  const entries = getWorkbenchTaskEntries();
+  const activeCount = entries.filter((task) => task.status === "queued" || task.status === "running").length;
+  const label = english ? "Tasks" : "任务";
+  workbenchTasksButton.querySelector('[data-ui-i18n="workbenchTasks"]').textContent = label;
+  workbenchTasksButton.title = label;
+  workbenchTasksButton.setAttribute("aria-label", activeCount ? label + (english ? ", active: " : "，进行中或排队 " ) + activeCount : label);
+  document.getElementById("workbenchActiveCount").textContent = activeCount || "";
+  if (workbenchTasks.inert) return;
+
+  document.getElementById("workbenchTasksTitle").textContent = label;
+  const feedback = document.getElementById("workbenchTaskFeedback");
+  const refresh = document.getElementById("workbenchTaskRefresh");
+  const source = document.getElementById("workbenchTaskSource");
+  refresh.textContent = english ? "Refresh" : "刷新";
+  source.textContent = english ? "Open source page" : "打开来源页";
+  if (!workbenchTaskSyncFailed && document.activeElement === refresh) {
+    document.getElementById("closeWorkbenchTasks").focus({ preventScroll: true });
+  }
+  refresh.classList.toggle("hidden", !workbenchTaskSyncFailed);
+  source.classList.toggle("hidden", !workbenchTaskUnavailableView);
+  const notice = [
+    workbenchTaskNavigation ? (english ? "Finding task…" : "正在查找任务…") : "",
+    workbenchTaskUnavailableView ? (english ? "This task is no longer available." : "此任务已无法定位。") : "",
+    workbenchTaskSyncFailed ? (english ? "Task status could not be refreshed." : "任务状态未能更新。") : "",
+    !entries.length && !workbenchTaskRows.size && !workbenchTaskSyncFailed ? (english ? "No tasks in this session." : "当前会话没有任务。") : "",
+  ].filter(Boolean).join(" " );
+  if (feedback.textContent !== notice) feedback.textContent = notice;
+
+  for (const task of entries) {
+    let row = workbenchTaskRows.get(task.key);
+    if (!row) {
+      const node = document.getElementById("workbenchTaskRow").content.firstElementChild.cloneNode(true);
+      node.firstElementChild.dataset.taskKey = task.key;
+      workbenchTaskList.append(node);
+      row = { node, task };
+      workbenchTaskRows.set(task.key, row);
+    }
+    row.task = task;
+  }
+  for (const { node, task } of workbenchTaskRows.values()) {
+    const language = english ? 1 : 0;
+    node.querySelector("[data-task-title]").textContent = WORKBENCH_TASK_VIEWS[task.view][language];
+    const time = node.querySelector("time");
+    time.dateTime = task.at || "";
+    time.textContent = task.at ? formatClock(task.at) : "";
+    const status = node.querySelector("[data-task-state]");
+    status.dataset.state = task.status;
+    status.textContent = WORKBENCH_TASK_STATUSES[task.status][language];
+    node.querySelector("[data-task-progress]").textContent = task.progress || "";
+  }
+}
+
+function setWorkbenchTasksOpen(open, { restoreFocus = true } = {}) {
+  if (open === !workbenchTasks.inert) return;
+  if (open) captureOverlayTrigger("tasks");
+  workbenchTasks.inert = !open;
+  workbenchTasks.classList.toggle("hidden", !open);
+  workbenchTasks.setAttribute("aria-hidden", String(!open));
+  workbenchTasksButton.setAttribute("aria-expanded", String(open));
+  if (open) {
+    renderWorkbenchTasks();
+    focusOverlayTarget(document.getElementById("closeWorkbenchTasks"));
+    void loadGenerationTasks().catch(() => {});
+  } else {
+    workbenchTaskNavigation = null;
+    workbenchTaskUnavailableView = "";
+    workbenchTaskRows.clear();
+    workbenchTaskList.replaceChildren();
+    if (restoreFocus) restoreOverlayTriggerFocus("tasks");
+    else overlayFocusTriggers.delete("tasks");
+  }
+}
+
+async function navigateFromWorkbenchTask(task) {
+  if (!task || workbenchTaskNavigation) return;
+  const request = {};
+  workbenchTaskNavigation = request;
+  workbenchTaskUnavailableView = "";
+  renderWorkbenchTasks();
+  try {
+    let view = task.view;
+    let targetKey = "";
+    let recordRow;
+    if (view === "creation") {
+      if (getCreationQueueJobs().some((job) => job.id === task.id)) targetKey = task.id;
+      else if (task.setId && !isCreationDraftSet({ setId: task.setId })) {
+        const row = getCreationRecordPage()?.sets.find((entry) => entry.setId === task.setId) || { setId: task.setId };
+        const detail = creationRecordBrowser.loadDetail(row, { force: true });
+        await detail.pending;
+        if (!detail.error && detail.set?.setId === task.setId) {
+          view = "creation-record";
+          targetKey = task.setId;
+          recordRow = { ...row, productName: detail.set.productName };
+        }
+      }
+    } else {
+      const filename = state.generationTasks.find((entry) => entry.id === task.id)?.item?.filename ||
+        workbenchLocalResults.get(task.id)?.filename || task.filename;
+      if (state.jobs.some((job) => job.id === task.id)) targetKey = makeJobPreviewKey(task.id);
+      else if (filename && state.gallery.some((item) => item.filename === filename)) targetKey = makeGalleryPreviewKey(filename);
+    }
+    if (workbenchTaskNavigation !== request) return;
+    if (!targetKey) {
+      workbenchTaskUnavailableView = task.view;
+      return;
+    }
+    if (recordRow) {
+      workbenchTaskRecordRow = { row: recordRow, filterKey: getCreationRecordListFilterSignature() };
+      state.creation.recordSetId = recordRow.setId;
+      state.creation.recordDetailExpanded = false;
+    }
+    setWorkbenchTasksOpen(false, { restoreFocus: false });
+    if (!await setActiveView(view)) return;
+    if (view === "creation") selectCreationQueueJob(targetKey);
+    else if (view === "studio" || view === "style-transfer") setSelectedPreviewKey(targetKey);
+    else if (view !== "creation-record") {
+      const sources = {
+        "reference-analysis": [state.referenceAnalysis, registerReferenceAnalysisGenerationKey],
+        "image-decomposition": [state.imageDecomposition, registerImageDecompositionGenerationKey],
+        "image-edit": [state.imageEdit, registerImageEditGenerationKey],
+        "quick-blend": [state.quickBlend, registerQuickBlendGenerationKey],
+      };
+      const [workspace, register] = sources[view];
+      register(targetKey);
+      workspace.previewKey = targetKey;
+      renderActiveView();
+    }
+    focusOverlayTarget(document.querySelector(".view-root"));
+  } finally {
+    if (workbenchTaskNavigation === request) {
+      workbenchTaskNavigation = null;
+      renderWorkbenchTasks();
+    }
   }
 }
 function setConnectionState(kind, label, entryLabel = CONNECTION_STATUS_ENTRY_LABEL) {
@@ -2551,6 +2805,7 @@ function setConnectionState(kind, label, entryLabel = CONNECTION_STATUS_ENTRY_LA
   refs.connectionLabel.textContent = entryLabel;
 }
 function syncConnectionState() {
+  scheduleWorkbenchTasksRender();
   const queuedCount = getTotalQueuedJobCount();
   const runningCount = getTotalRunningJobCount();
   if (queuedCount > 0 || runningCount > 0) {
@@ -2565,21 +2820,19 @@ function syncConnectionState() {
 }
 function setDrawerOpen(open) {
   const wasOpen = refs.configDrawer.classList.contains("open");
+  if (open && !wasOpen) captureOverlayTrigger("config");
   refs.configDrawer.classList.toggle("open", open);
   refs.configDrawer.inert = !open;
   document.documentElement.classList.toggle(TOPBAR_SUPPRESSED_CLASS, open);
   refs.configDrawer.setAttribute("aria-hidden", String(!open));
   if (open) {
     setTopbarReveal(false);
-    if (!wasOpen) {
-      captureOverlayTrigger("config");
-    }
     // The drawer can be opened after a generation already started, so reflect
     // the lock on open instead of only when generation state changes.
     syncGenerationSchedulingLock();
     if (!generationLogUpdates.flush()) renderTimeline();
     focusOverlayTarget(refs.closeConfigButton);
-  } else {
+  } else if (wasOpen) {
     restoreOverlayTriggerFocus("config");
   }
 }
@@ -2747,6 +3000,11 @@ function syncDocumentTitle() {
   document.title = pageName ? `IS - ${pageName}` : "IS";
 }
 async function setActiveView(view) {
+  const previousView = state.activeView;
+  if (previousView === "creation-record" && view !== previousView) workbenchTaskRecordRow = null;
+  if (previousView !== view && (previousView === "reference-suite" || previousView === "reference-suite-record")) {
+    getMountedLazyViewModule(previousView)?.deactivate();
+  }
   state.activeView = view;
   if (view !== "creation" && typeof creationMarketingProgressView !== "undefined" && creationMarketingProgressView) creationMarketingProgressView.update(null);
   if (view !== "creation" && typeof setCreationAnalystExpanded === "function") setCreationAnalystExpanded(false);
@@ -2782,6 +3040,7 @@ async function setActiveView(view) {
   if (view === "quick-suite") {
     initQuickSuiteController();
   }
+  if (view === "reference-suite" || view === "reference-suite-record") getMountedLazyViewModule(view)?.activate();
   if (view === "creation-record") {
     refreshCreationRecordSets();
   }
@@ -2797,13 +3056,64 @@ async function setActiveView(view) {
   scheduleGalleryScrollSync();
   return true;
 }
+let promptDraftMissingReferences = 0;
+let promptDraftSaveFailed = false;
+
+function restorePromptDraft() {
+  try {
+    const draft = JSON.parse(window.localStorage.getItem(PROMPT_DRAFT_STORAGE_KEY));
+    if (!draft || typeof draft !== "object") return;
+    if (typeof draft.prompt === "string") refs.promptInput.value = draft.prompt;
+    if (typeof draft.enhancement === "string") refs.promptEnhanceInput.value = draft.enhancement;
+    state.promptEnhanceEnabled = draft.enhancementEnabled === true;
+    if (Number.isSafeInteger(draft.referenceCount) && draft.referenceCount > 0) {
+      promptDraftMissingReferences = Math.min(draft.referenceCount, getCurrentMaxReferenceImages());
+    }
+  } catch {
+    // The editor can start with its normal defaults when storage cannot be read.
+  }
+}
+
+function renderPromptDraftStatus() {
+  const english = state.uiLanguage === "en";
+  const missing = promptDraftMissingReferences;
+  const reselect = missing ? (english ? "Reselect " + missing + (missing === 1 ? " reference image." : " reference images.") : "请重新选择 " + missing + " 张参考图。") : "";
+  const warning = promptDraftSaveFailed ? (english ? "This draft could not be saved." : "本次草稿未能保存。") : "";
+  const status = document.getElementById("promptDraftStatus");
+  const message = [reselect, warning].filter(Boolean).join(" " );
+  if (status.textContent !== message) status.textContent = message;
+}
+
+function savePromptDraft({ referencesAdded = 0, clearReferences = false } = {}) {
+  promptDraftMissingReferences = clearReferences ? 0 : Math.max(0, promptDraftMissingReferences - referencesAdded);
+  const draft = {
+    prompt: refs.promptInput.value,
+    enhancement: refs.promptEnhanceInput.value,
+    enhancementEnabled: state.promptEnhanceEnabled,
+    referenceCount: state.referenceFiles.length + promptDraftMissingReferences,
+  };
+  try {
+    window.localStorage.setItem(PROMPT_DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    promptDraftSaveFailed = false;
+  } catch {
+    promptDraftSaveFailed = true;
+  }
+  renderPromptDraftStatus();
+}
+
+function setPromptDraftText(text) {
+  refs.promptInput.value = text;
+  updatePromptCounter();
+  savePromptDraft();
+}
+
 function updatePromptCounter() {
+  renderPromptDraftStatus();
   refs.promptCounter.textContent = `${refs.promptInput.value.length} ${getUiLanguageText("promptCounterSuffix") || "字"}`;
   getImageOptionsView().refresh();
 }
 function clearPromptInput() {
-  refs.promptInput.value = "";
-  updatePromptCounter();
+  setPromptDraftText("");
   updateGenerateButton();
   refs.promptInput.focus();
 }
@@ -2868,7 +3178,6 @@ function updateGenerateButton() {
   const queuedCount = getQueuedJobCount();
   const maxParallelCount = getMaxParallelJobCount();
   const preparingReference =
-    state.referenceCompressionRunning ||
     hasPendingReferenceGenerationFiles() ||
     hasPendingStyleTransferGenerationFiles();
   refs.generateButton.disabled = preparingReference;
@@ -2897,6 +3206,7 @@ function hasPendingGenerationWork() {
 // Locking reverts the controls to the saved values so an edit typed just before
 // a generation started cannot be written by a later save.
 function syncGenerationSchedulingLock() {
+  scheduleWorkbenchTasksRender();
   const locked = hasPendingGenerationWork();
   const inputs = [refs.generationConcurrencyInput, refs.generationStartDelayInput].filter(Boolean);
   const becameLocked = locked && inputs.some((input) => !input.disabled);
@@ -2931,17 +3241,18 @@ function revokePromptAgentPreview() {
 }
 function setPromptAgentOpen(open, { restoreFocus = true } = {}) {
   const wasOpen = !refs.promptAgentModal.classList.contains("hidden");
+  if (open && !wasOpen) captureOverlayTrigger("prompt-agent");
+  if (!open && wasOpen) closePromptAgentImageViewer({ restoreFocus: false });
   refs.promptAgentModal.classList.toggle("hidden", !open);
   refs.promptAgentModal.setAttribute("aria-hidden", String(!open));
   if (open) {
-    if (!wasOpen) {
-      captureOverlayTrigger("prompt-agent");
-    }
     renderPromptAgent();
     loadPromptAgentHistory({ force: true }).catch((error) => setPromptAgentFeedback(error.message, "error"));
     focusOverlayTarget(refs.promptAgentCloseButton);
-  } else if (restoreFocus) {
+  } else if (wasOpen && restoreFocus) {
     restoreOverlayTriggerFocus("prompt-agent");
+  } else if (!open) {
+    overlayFocusTriggers.delete("prompt-agent");
   }
 }
 function getPromptAgentItem(itemId) {
@@ -3017,15 +3328,20 @@ function openPromptAgentImageViewer() {
   if (!state.promptAgent.previewUrl) {
     return;
   }
+  if (!state.promptAgent.viewerOpen) captureOverlayTrigger("prompt-agent-image");
   state.promptAgent.viewerOpen = true;
   refs.promptAgentImageViewerImage.src = state.promptAgent.previewUrl;
   refs.promptAgentImageViewer.classList.add("open");
   refs.promptAgentImageViewer.setAttribute("aria-hidden", "false");
+  focusOverlayTarget(refs.promptAgentImageViewerClose);
 }
-function closePromptAgentImageViewer() {
+function closePromptAgentImageViewer({ restoreFocus = true } = {}) {
+  const entry = overlayFocusTriggers.get("prompt-agent-image");
+  overlayFocusTriggers.delete("prompt-agent-image");
   state.promptAgent.viewerOpen = false;
   refs.promptAgentImageViewer.classList.remove("open");
   refs.promptAgentImageViewer.setAttribute("aria-hidden", "true");
+  if (entry && restoreFocus) focusOverlayTarget(entry.trigger, refs.promptAgentCloseButton);
 }
 function createPromptAgentHistoryCard(item) {
   const card = document.createElement("article");
@@ -3180,9 +3496,6 @@ function normalizeCreationLogoPayload(value = {}) {
 }
 function getCreationLogoGenerationFile() {
   return state.creationLogo?.generationFile || state.creationLogo?.file || null;
-}
-function getReferenceAnalysisGenerationFile(item) {
-  return item?.generationFile || item?.file;
 }
 function getImageDecompositionGenerationFile(item = state.imageDecomposition.file) {
   return item?.generationFile || item?.file;
@@ -3432,85 +3745,12 @@ function startCreationLogoBatchGenerationCompression(item) {
   renderCreationView();
   return item.generationFilePromise;
 }
-async function ensureStyleTransferGenerationFilesReady() {
-  const pending = [state.styleTransfer.source?.generationFilePromise, state.styleTransfer.style?.generationFilePromise].filter(
-    Boolean,
-  );
-  if (pending.length === 0) {
-    return;
-  }
-  try {
-    await Promise.allSettled(pending);
-  } finally {
-    renderStyleTransferReferences();
-  }
-}
-async function ensureReferenceGenerationFilesReady() {
-  const pending = state.referenceFiles.map((item) => item.generationFilePromise).filter(Boolean);
-  if (pending.length === 0) {
-    return;
-  }
-  state.referenceCompressionRunning = true;
-  updateGenerateButton();
-  try {
-    await Promise.allSettled(pending);
-  } finally {
-    state.referenceCompressionRunning = false;
-    updateGenerateButton();
-  }
-}
 async function ensureCreationReferenceGenerationFilesReady() {
   try {
-    for (;;) {
-      // Role changes, reordering, and restored bindings can start a newer compression task
-      // while the previous snapshot is still settling. Re-sync after every batch so the
-      // generation request never captures a stale uncompressed subject.
-      syncCreationReferenceGenerationCompressionProfiles();
-      const pending = state.creationReferenceFiles.map((item) => item.generationFilePromise).filter(Boolean);
-      if (pending.length === 0) {
-        break;
-      }
-      await Promise.allSettled(pending);
-    }
+    syncCreationReferenceGenerationCompressionProfiles();
+    return (await Promise.all(state.creationReferenceFiles.map(getGenerationReferenceFileForRequest))).filter(Boolean);
   } finally {
     renderCreationView();
-  }
-}
-async function ensureCreationLogoBatchGenerationFilesReady() {
-  const pending = [
-    ...state.creationLogoBatchFiles.map((item) => item.generationFilePromise),
-    state.creationLogo?.generationFilePromise,
-  ].filter(Boolean);
-  if (pending.length === 0) {
-    return;
-  }
-  try {
-    await Promise.allSettled(pending);
-  } finally {
-    renderCreationView();
-  }
-}
-async function ensureReferenceAnalysisGenerationFilesReady() {
-  const pending = state.referenceAnalysis.files.map((item) => item.generationFilePromise).filter(Boolean);
-  if (pending.length === 0) {
-    return;
-  }
-  try {
-    await Promise.allSettled(pending);
-  } finally {
-    renderReferenceAnalysisGrid();
-    renderReferenceAnalysis();
-  }
-}
-async function ensureImageDecompositionGenerationFilesReady() {
-  const pending = [state.imageDecomposition.file?.generationFilePromise].filter(Boolean);
-  if (pending.length === 0) {
-    return;
-  }
-  try {
-    await Promise.allSettled(pending);
-  } finally {
-    renderImageDecompositionView();
   }
 }
 function isPromptReferenceWorkflow() {
@@ -3582,6 +3822,7 @@ function resetReferenceFiles() {
   state.referenceFiles = [];
   refs.referenceInput.value = "";
   renderReferenceGrid();
+  savePromptDraft({ clearReferences: true });
   updateGenerateButton();
 }
 function openReferencePreview(referenceId) {
@@ -3616,6 +3857,7 @@ function removeReferenceFile(referenceId) {
   revokeReferencePreview(target);
   state.referenceFiles = state.referenceFiles.filter((item) => item.id !== referenceId);
   renderReferenceGrid();
+  savePromptDraft();
   updateGenerateButton();
 }
 function applyReferenceFiles(fileList, { feedback = false } = {}) {
@@ -3659,6 +3901,7 @@ function applyReferenceFiles(fileList, { feedback = false } = {}) {
   state.referenceFiles = next;
   refs.referenceInput.value = "";
   renderReferenceGrid();
+  if (result.addedCount) savePromptDraft({ referencesAdded: result.addedCount });
   updateGenerateButton();
   if (overflowed) {
     showError(`参考图最多支持 ${getCurrentMaxReferenceImages()} 张。`);
@@ -4140,9 +4383,6 @@ async function preserveImageDecompositionGenerationItemForDelete(item) {
   }
   storeImageDecompositionGenerationItem(item);
 }
-function createImageDecompositionGenerationFile(item) {
-  return item?.generationFile || item?.file;
-}
 function syncImageDecompositionLanguageUI() {
   const isCustom = refs.imageDecompositionLanguageInput.value === "custom";
   refs.imageDecompositionCustomLanguageField.classList.toggle("hidden", !isCustom);
@@ -4271,7 +4511,7 @@ function createImageDecompositionJob() {
     imageModel: getSelectedImageToolModel(),
     reasoningEffort: getSelectedImageReasoningEffort(),
     requestRetryCount: 0,
-    referenceFiles: sourceItem ? [createImageDecompositionGenerationFile(sourceItem)] : [],
+    referenceFiles: sourceItem ? [getGenerationReferenceFileForRequest(sourceItem)] : [],
     hasReferenceImage: Boolean(sourceItem),
     referenceImageName: sourceItem?.file?.name || "",
     referenceImageNames: sourceItem?.file?.name ? [sourceItem.file.name] : [],
@@ -4294,16 +4534,17 @@ async function startImageDecompositionGeneration() {
     setImageDecompositionFeedback("请填写自定义语言。", "error");
     return;
   }
-  await ensureImageDecompositionGenerationFilesReady();
-  const job = createImageDecompositionJob();
+  const job = applyQueuedJobConfigSnapshot(createImageDecompositionJob());
+  const previousPreviewKey = state.imageDecomposition.previewKey;
+  const globalPreviewKey = state.selectedPreviewKey;
+  job.referenceFiles = await Promise.all(job.referenceFiles);
   registerImageDecompositionGenerationKey(makeJobPreviewKey(job.id));
   state.jobs.unshift(job);
-  state.imageDecomposition.previewKey = makeJobPreviewKey(job.id);
-  state.selectedPreviewKey = makeJobPreviewKey(job.id);
+  if (state.imageDecomposition.previewKey === previousPreviewKey) state.imageDecomposition.previewKey = makeJobPreviewKey(job.id);
+  if (state.selectedPreviewKey === globalPreviewKey && state.activeView === "image-decomposition") state.selectedPreviewKey = makeJobPreviewKey(job.id);
   recordJobQueued(job);
   setImageDecompositionFeedback("图片拆解任务已提交，正在生成...", "busy");
   renderAll();
-  setActiveView("image-decomposition");
   scheduleGenerationQueue();
 }
 function renderImageDecompositionView() {
@@ -4411,23 +4652,18 @@ async function createStyleTransferPresetReferenceFile(preset) {
     lastModified: Date.now(),
   });
 }
-async function ensureStyleTransferPresetReferenceFileReady() {
-  const preset = getStyleTransferPreset();
-  if (!preset || preset.value === STYLE_TRANSFER_CUSTOM_PRESET) {
-    state.styleTransfer.presetReferenceFile = null;
-    state.styleTransfer.presetReferenceFileKey = "";
-    return null;
-  }
-  if (state.styleTransfer.presetReferenceFile && state.styleTransfer.presetReferenceFileKey === preset.value) {
-    return state.styleTransfer.presetReferenceFile;
-  }
+async function ensureStyleTransferPresetReferenceFileReady(preset) {
+  const cachedFile = getStyleTransferPresetReferenceFile(preset);
+  if (cachedFile) return cachedFile;
   const file = await createStyleTransferPresetReferenceFile(preset);
-  state.styleTransfer.presetReferenceFile = file;
-  state.styleTransfer.presetReferenceFileKey = preset.value;
+  if (getStyleTransferPreset()?.value === preset.value) {
+    state.styleTransfer.presetReferenceFile = file;
+    state.styleTransfer.presetReferenceFileKey = preset.value;
+  }
   return file;
 }
-function getStyleTransferPresetReferenceFile() {
-  return hasSelectedStyleTransferPreset() ? state.styleTransfer.presetReferenceFile : null;
+function getStyleTransferPresetReferenceFile(preset = getStyleTransferPreset()) {
+  return preset?.value === state.styleTransfer.presetReferenceFileKey ? state.styleTransfer.presetReferenceFile : null;
 }
 function openStyleTransferPresetComparison() {
   const preset = getStyleTransferPreset();
@@ -5922,6 +6158,7 @@ function refreshSelectedImageRouteUi() {
   renderImageDecompositionSizeOptions();
   renderCreationSizeOptions();
   renderPortraitSizeOptions();
+  getMountedLazyViewModule("reference-suite")?.refreshOptions();
 }
 
 function selectConfigSection(section) {
@@ -6255,9 +6492,12 @@ function getConfiguredGenerationConcurrency(browserPayload = {}) {
 
 function appendCurrentConfigToFormData(formData) { appendBrowserConfigToFormData(formData, undefined, getCurrentPrivateConfigRequestPayload()); return formData; }
 
+const queuedJobConfigSnapshots = new WeakMap();
+
 function applyQueuedJobConfigSnapshot(job) {
-  if (!job) return job;
-  const payload = getCurrentPrivateConfigRequestPayload();
+  if (!job || queuedJobConfigSnapshots.has(job)) return job;
+  const payload = structuredClone(getCurrentPrivateConfigRequestPayload());
+  queuedJobConfigSnapshots.set(job, payload);
   const {
     imageRoute,
     baseUrl,
@@ -6294,7 +6534,6 @@ function applyQueuedJobConfigSnapshot(job) {
     directTextModel: payload.directTextModel,
     directBaseUrl: payload.directBaseUrl,
     directEndpointPath: payload.directEndpointPath,
-    directImageModel: payload.directImageModel,
     directResponsesModel: payload.directResponsesModel,
     protocolBaseUrl,
     protocolImageModel,
@@ -6306,15 +6545,7 @@ function applyQueuedJobConfigSnapshot(job) {
 }
 
 function appendJobConfigToFormData(formData, job) {
-  const payload = getCurrentPrivateConfigRequestPayload();
-  ["baseUrl", "endpointPath", "responsesModel", "directImageBaseUrl", "directImageEndpointPath", "directImageModel", "directTextBaseUrl", "directTextEndpointPath", "directTextModel", "directBaseUrl", "directEndpointPath", "directResponsesModel", "protocolBaseUrl", "protocolImageModel", "grokBaseUrl", "grokEndpointPath", "grokImageModel"].forEach((key) => { if (job?.[key]) payload[key] = job[key]; });
-  if (job?.imageOptions !== undefined) payload.imageOptions = job.imageOptions;
-  if (job?.directImageModelMappings !== undefined) payload.directImageModelMappings = structuredClone(job.directImageModelMappings);
-  if (job?.directImageStream !== undefined) payload.directImageStream = job.directImageStream;
-  if (job?.imageToolModel) payload.imageToolModel = job.imageToolModel;
-  if (job?.includeImageToolModel !== undefined) payload.includeImageToolModel = job.includeImageToolModel;
-  payload.imageRoute = job?.imageRoute || job?.generationRoute || payload.imageRoute;
-  appendBrowserConfigToFormData(formData, undefined, payload); return formData;
+  return appendBrowserConfigToFormData(formData, null, queuedJobConfigSnapshots.get(job) || job);
 }
 
 function syncConfigUi(config) {
@@ -6447,6 +6678,7 @@ function syncConfigUi(config) {
   renderImageDecompositionSizeOptions();
   renderCreationRatioOptions();
   renderPortraitRatioOptions();
+  getMountedLazyViewModule("reference-suite")?.refreshOptions();
   syncConnectionState();
   updateGenerateButton();
   renderReferenceGrid();
@@ -6860,11 +7092,13 @@ function handleActivityFinal(jobId) {
 }
 
 function handleActivitySuccess(jobId, item) {
+  rememberWorkbenchImageResult(state.jobs.find((job) => job.id === jobId), "completed", item);
   recordJobTaskActivity(jobId, { title: GENERATION_TASK_STATUS_LABELS.completed, detail: "图像已成功生成", imageUrl: getImageUrl(item), relayUrl: buildGenerationActivityRelayUrl(item), status: "done", generationStartedAt: item?.generationStartedAt, generationCompletedAt: item?.generationCompletedAt });
 }
 
 /* 失败时任务可能已从 state.jobs 移除，所以中转地址直接从调用点的 job 解析。 */
 function handleActivityFailure(job, message, imageUrl = "") {
+  rememberWorkbenchImageResult(typeof job === "string" ? state.jobs.find((entry) => entry.id === job) : job, "error");
   const detail = compactErrorMessage(message, "生成请求失败");
   const jobId = typeof job === "string" ? job : job?.id;
   recordJobTaskActivity(jobId, {
@@ -6874,6 +7108,7 @@ function handleActivityFailure(job, message, imageUrl = "") {
 }
 
 function handleActivityCanceled(job) {
+  rememberWorkbenchImageResult(job, "canceled");
   recordActivity({
     channel: getJobLogChannel(job),
     key: `${job.id}:task`,
@@ -8375,8 +8610,7 @@ function applyPromptTemplateLibrary(template) {
   if (!prompt) {
     return;
   }
-  refs.promptInput.value = prompt;
-  updatePromptCounter();
+  setPromptDraftText(prompt);
   setPromptTemplatePopoverOpen(false);
   refs.promptInput.focus();
 }
@@ -8725,8 +8959,7 @@ function applyPromptTemplate(templateId = "") {
   if (template) {
     state.selectedPromptTemplateId = template.id;
   }
-  refs.promptInput.value = prompt;
-  updatePromptCounter();
+  setPromptDraftText(prompt);
   setPromptTemplatePopoverOpen(false);
   refs.promptInput.focus();
 }
@@ -9254,31 +9487,29 @@ async function canvasToBlob(canvas, type = "image/png", quality) {
   });
 }
 
-async function buildAnnotatedPptSlideBlob() {
-  if (!refs.pptEditImage.complete) {
-    await refs.pptEditImage.decode().catch(() => {});
-  }
+async function buildAnnotatedPptSlideBlob(sourceBlob, marks) {
   const canvas = document.createElement("canvas");
-  canvas.width = refs.pptEditCanvas.width;
-  canvas.height = refs.pptEditCanvas.height;
+  canvas.width = marks.width;
+  canvas.height = marks.height;
   const context = canvas.getContext("2d");
   context.fillStyle = "#0b1020";
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(refs.pptEditImage, 0, 0, canvas.width, canvas.height);
-  context.drawImage(refs.pptEditCanvas, 0, 0, canvas.width, canvas.height);
+  const bitmap = await createImageBitmap(sourceBlob);
+  try {
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  } finally {
+    bitmap.close();
+  }
+  context.drawImage(marks, 0, 0);
   return canvasToBlob(canvas);
 }
 
 async function requestPptSlideEditStream() {
-  const slideNumber = state.ppt.edit.slideNumber;
+  const { slideNumber, imageUrl, hasMarks } = state.ppt.edit;
+  const clientSessionId = state.clientSessionId;
   const instruction = refs.pptEditInstructionInput.value.trim();
-  if (!state.ppt.edit.hasMarks && !instruction) {
+  if (!hasMarks && !instruction) {
     throw new Error("请先在页面上涂抹/标注，或填写修改说明。");
-  }
-
-  const sourceResponse = await fetch(state.ppt.edit.imageUrl);
-  if (!sourceResponse.ok) {
-    throw new Error("读取当前 PPT 页面图片失败。");
   }
 
   const formData = new FormData();
@@ -9295,13 +9526,23 @@ async function requestPptSlideEditStream() {
   formData.set("editInstruction", instruction);
   formData.set("reasoningEffort", getSelectedReasoningEffort(refs.pptReasoningEffortInput));
   formData.set("quality", getSelectedImageQuality(refs.pptQualityInput));
-  formData.set("sourceSlideImage", await sourceResponse.blob(), `slide-${slideNumber}-source.png`);
-  formData.set("annotatedSlideImage", await buildAnnotatedPptSlideBlob(), `slide-${slideNumber}-annotated.png`);
   appendCurrentConfigToFormData(formData);
+
+  const marks = document.createElement("canvas");
+  marks.width = refs.pptEditCanvas.width;
+  marks.height = refs.pptEditCanvas.height;
+  marks.getContext("2d").drawImage(refs.pptEditCanvas, 0, 0);
+  const sourceResponse = await fetch(imageUrl);
+  if (!sourceResponse.ok) {
+    throw new Error("读取当前 PPT 页面图片失败。");
+  }
+  const sourceBlob = await sourceResponse.blob();
+  formData.set("sourceSlideImage", sourceBlob, `slide-${slideNumber}-source.png`);
+  formData.set("annotatedSlideImage", await buildAnnotatedPptSlideBlob(sourceBlob, marks), `slide-${slideNumber}-annotated.png`);
 
   const response = await fetch("/api/ppt/slide/edit", {
     method: "POST",
-    headers: { "x-client-session-id": state.clientSessionId },
+    headers: { "x-client-session-id": clientSessionId },
     body: formData,
   });
   if (!response.ok || !response.body) {
@@ -9315,6 +9556,7 @@ async function submitPptSlideEdit() {
     return;
   }
 
+  const editor = state.ppt.edit;
   state.ppt.generating = true;
   state.ppt.statusText = `正在重新生成第 ${state.ppt.edit.slideNumber} 页`;
   setPptEditFeedback("正在提交标注并重新生成...", "");
@@ -9322,7 +9564,7 @@ async function submitPptSlideEdit() {
 
   try {
     await runPptStream(await requestPptSlideEditStream());
-    closePptSlideEditor();
+    if (state.ppt.edit === editor) closePptSlideEditor();
     await loadPptDecks();
   } catch (error) {
     const message = compactErrorMessage(error instanceof Error ? error.message : String(error), "PPT 页面编辑失败");
@@ -9637,10 +9879,10 @@ const CREATION_ITEM_STATUS_LABELS = {
   planning: "待开始",
 };
 
-const CREATION_PREVIEW_SLOTS = "1-hero|hero|首图成交主视觉|用完整商品和一个最应记住的购买理由建立主视觉，按任务安排留白和少量文字;2-benefit|benefit|目标人群共鸣图|锁定一个目标买家和熟悉的需求或犹豫瞬间，让商品成为有共情的选择，不重复卖点列表;3-scene|scene|适用多场景图|用一个具体的真实使用瞬间展示商品价值，让动作、环境与比例提供新的购买信息;4-multi-angle|multi-angle|多角度产品展示图|3-4 个清晰视角展示形态、结构、厚度和表面，不堆营销字;5-atmosphere|atmosphere|商业 CG 渲染图|干净白底的无字商业 CG，重构来源支持的姿态、视角与完整商品组合；用真实材质、体积、商业布光及有据光效表达功能，加热用暖光和立体热流，无功能依据时仅做材质光效;6-product-detail|product-detail|产品细节特写图|用微距、局部和指向标注证明材质、结构、做工或关键部位;7-brand-story|brand-story|品牌质感/礼品价值图|用真实拥有或使用瞬间体现品牌气质，必须有人手、局部身体或可见动作，不做静物摆拍;8-size-capacity-fit|size-capacity-fit|尺寸容量适配图|用准确尺寸、容量、比例和适配参照降低买错风险;9-effect-comparison|effect-comparison|功能效果渲染图|干净白底，重新安排来源支持的动作、视角与空间作用，以完整商品、有据光效、流动和局部光照呈现功能；与 CG 分工不同，不照搬参考画布叠效果;10-scene-fit-1|scene-fit-1|场景适配图一|拍主使用环境中的真实操作，商品正在使用或处于可观察的工作状态，环境负责证明比例和适配;11-scene-fit-2|scene-fit-2|场景适配图二|拍一个具体操作进行中的瞬间，用手部或局部身体展示动作，不只把商品拿在手里摆拍;12-accessory-gift|accessory-gift|到手清单/配件图|完整展示到手包含物、数量、包装和配件，减少到货不确定;13-series-showcase|series-showcase|多款式/SKU选择图|只展示已提供的颜色、款式、尺码、套装或 SKU，帮助快速选择;14-scene-fit-3|scene-fit-3|场景适配图三|拍宽场景里的真实使用时刻，让商品、使用者和环境形成关系，不把未使用的商品居中陈列;15-after-sales|after-sales|痛点图|用同一场景、同一机位的真实照片左右对比：左边是使用普通替代品时的困扰，右边是用本商品解决后的效果;16-usage-suggestion|usage-suggestion|卖点图|用 3-5 个核心卖点连接功能证据和买后收益，让买家知道买它能获得什么好处;17-human-handheld|human-handheld|真人手持展示图|真人出镜，手持、举到镜头前或用鱼线悬挂展示商品，让尺度、细节和真实使用感更直观;18-human-wearable|human-wearable|真人穿戴场景图|真人穿着、背着、提着或佩戴商品，在真实场景里展示版型、比例、背负关系和生活代入感；不可穿戴商品改拍携带、打包或收纳场景".split(";").map((entry) => { const [itemId, role, title, brief] = entry.split("|"); return { itemId, role, title, brief }; });
+const CREATION_PREVIEW_SLOTS = "1-hero|hero|首图成交主视觉|用完整商品和一个最应记住的购买理由建立主视觉，按任务安排留白和少量文字;2-benefit|benefit|目标人群共鸣图|锁定一个目标买家和熟悉的需求或犹豫瞬间，让商品成为有共情的选择，不重复卖点列表;3-scene|scene|适用多场景图|用一个具体的真实使用瞬间展示商品价值，让动作、环境与比例提供新的购买信息;4-multi-angle|multi-angle|多角度产品展示图|3-4 个清晰视角展示形态、结构、厚度和表面，不堆营销字;5-atmosphere|atmosphere|商业 CG 渲染图|与商品用途匹配背景的无字商业 CG，重构来源支持的姿态、视角与完整商品组合；用真实材质、体积、商业布光及有据光效表达功能，加热用暖光和立体热流，无功能依据时仅做材质光效;6-product-detail|product-detail|产品细节特写图|用微距、局部和指向标注证明材质、结构、做工或关键部位;7-brand-story|brand-story|品牌质感/礼品价值图|用真实拥有或使用瞬间体现品牌气质，必须有人手、局部身体或可见动作，不做静物摆拍;8-size-capacity-fit|size-capacity-fit|尺寸容量适配图|用准确尺寸、容量、比例和适配参照降低买错风险;9-effect-comparison|effect-comparison|功能效果渲染图|选择能衬托商品功能的背景，重新安排来源支持的动作、视角与空间作用，以完整商品、有据光效、流动和局部光照呈现功能；与 CG 分工不同，不照搬参考画布叠效果;10-scene-fit-1|scene-fit-1|场景适配图一|拍主使用环境中的真实操作，商品正在使用或处于可观察的工作状态，环境负责证明比例和适配;11-scene-fit-2|scene-fit-2|场景适配图二|拍一个具体操作进行中的瞬间，用手部或局部身体展示动作，不只把商品拿在手里摆拍;12-accessory-gift|accessory-gift|到手清单/配件图|完整展示到手包含物、数量、包装和配件，减少到货不确定;13-series-showcase|series-showcase|多款式/SKU选择图|只展示已提供的颜色、款式、尺码、套装或 SKU，帮助快速选择;14-scene-fit-3|scene-fit-3|场景适配图三|拍宽场景里的真实使用时刻，让商品、使用者和环境形成关系，不把未使用的商品居中陈列;15-after-sales|after-sales|痛点图|用同一场景、同一机位的真实照片左右对比：左边是使用普通替代品时的困扰，右边是用本商品解决后的效果;16-usage-suggestion|usage-suggestion|卖点图|用 3-5 个核心卖点连接功能证据和买后收益，让买家知道买它能获得什么好处;17-human-handheld|human-handheld|真人手持展示图|真人出镜，手持、举到镜头前或用鱼线悬挂展示商品，让尺度、细节和真实使用感更直观;18-human-wearable|human-wearable|真人穿戴场景图|真人穿着、背着、提着或佩戴商品，在真实场景里展示版型、比例、背负关系和生活代入感；不可穿戴商品改拍携带、打包或收纳场景".split(";").map((entry) => { const [itemId, role, title, brief] = entry.split("|"); return { itemId, role, title, brief }; });
 
 const CREATION_SCENARIO_LABELS = { standard: "标准电商", "detail-page": "详情页转化", "social-seeding": "社媒种草", launch: "新品发布", promotion: "活动促销", livestream: "直播电商", "gift-guide": "礼品推荐", "marketplace-search": "平台搜索", "brand-story": "品牌故事" };
-const CREATION_VISUAL_LANGUAGE_LABELS = { "classic-commercial": "经典商业摄影", "premium-studio": "高端棚拍", "clean-marketplace": "平台清爽白底", "lifestyle-editorial": "生活方式杂志", "social-ugc": "社媒实拍", "detail-infographic": "详情页信息图", "macro-material": "微距材质", "outdoor-context": "户外场景", "minimal-luxury": "极简奢华", "bold-campaign": "活动海报", "warm-handcrafted": "手作温度" };
+const CREATION_VISUAL_LANGUAGE_LABELS = { "classic-commercial": "经典商业摄影", "premium-studio": "高端棚拍", "clean-marketplace": "简洁商品摄影", "lifestyle-editorial": "生活方式杂志", "social-ugc": "社媒实拍", "detail-infographic": "详情页信息图", "macro-material": "微距材质", "outdoor-context": "户外场景", "minimal-luxury": "极简奢华", "bold-campaign": "活动海报", "warm-handcrafted": "手作温度" };
 const CREATION_PLATFORM_POLICY_MODULE_URL = "/lib/creation-platform-policies.mjs?v=20261026-quick-suite-17";
 const CREATION_PLATFORM_RESOLVER_MODULE_URL = "/lib/creation-platform-resolver.mjs?v=20261026-quick-suite-17";
 const CREATION_PLATFORM_FORM_DATA_FIELDS = [
@@ -9666,9 +9908,9 @@ const FALLBACK_CREATION_PLATFORM_OPTIONS = [
 ];
 const CREATION_DIMENSION_UNIT_MODE_LABELS = { metric: "公制", imperial: "英制", both: "公制和英制" };
 const DEFAULT_CREATION_SKU_GENERATION_RULE = "color-name-under-subject";
-const CREATION_SKU_GENERATION_RULE_LABELS = { "color-name-under-subject": "显示颜色", none: "无", "package-list": "显示清单", dimensions: "显示尺寸", "package-list-dimensions": "显示清单和尺寸", "white-effect-render": "SKU 渲染效果白底图" };
+const CREATION_SKU_GENERATION_RULE_LABELS = { "color-name-under-subject": "显示颜色", none: "无", "package-list": "显示清单", dimensions: "显示尺寸", "package-list-dimensions": "显示清单和尺寸", "white-effect-render": "SKU 功能渲染图" };
 
-const CREATION_CATEGORY_TEMPLATE_MODULE_URL = "/lib/creation-category-templates.mjs?v=20261026-category-focus-1";
+const CREATION_CATEGORY_TEMPLATE_MODULE_URL = "/lib/creation-category-templates.mjs?v=20261121-shein-categories";
 const CREATION_BASE_INDUSTRY_TEMPLATE_OPTIONS = [
   { value: "general", label: "通用电商", categoryPath: "", rolePreset: [] },
   { value: "apparel", label: "服饰鞋包", categoryPath: "", rolePreset: ["hero", "human-wearable", "scene", "product-detail", "size-capacity-fit", "benefit", "series-showcase", "after-sales"] },
@@ -9681,7 +9923,7 @@ const CREATION_INDUSTRY_TEMPLATE_LABELS = Object.fromEntries(
   CREATION_BASE_INDUSTRY_TEMPLATE_OPTIONS.map((template) => [template.value, template.label]),
 );
 const CREATION_INDUSTRY_TEMPLATE_LEVEL_LABELS = ["一级类目", "二级类目", "三级类目", "四级类目"];
-const CREATION_INDUSTRY_TEMPLATE_EMPTY_LABEL = "未选择四级类目";
+const CREATION_INDUSTRY_TEMPLATE_EMPTY_LABEL = "未选择类目";
 
 const CREATION_SCENARIO_ROLE_PRESETS = {
   standard: ["hero", "benefit", "scene", "multi-angle"],
@@ -10026,7 +10268,7 @@ function normalizeCreationIndustryTemplate(value) {
   }
 
   const normalizedValue = String(value || "").trim();
-  if (normalizedValue.startsWith("category:")) {
+  if (/^category:\d+$/u.test(normalizedValue)) {
     return {
       value: normalizedValue,
       label: normalizedValue.replace(/^category:/, ""),
@@ -10036,10 +10278,6 @@ function normalizeCreationIndustryTemplate(value) {
   }
 
   return getFallbackCreationIndustryTemplate(normalizedValue);
-}
-
-function getCreationCategoryTemplateOptions() {
-  return state.creationCategoryTemplatesModule?.CREATION_CATEGORY_TEMPLATE_OPTIONS || [];
 }
 
 function getCreationIndustryTemplateRolePreset(value) {
@@ -10098,97 +10336,23 @@ async function ensureCreationCategoryTemplatesReady({ render = false } = {}) {
   }
 }
 
-function setCreationIndustryTemplateBrowserPath(source = {}) {
-  state.creationIndustryTemplateBrowser = {
-    level1: String(source.level1Name || source.level1 || "").trim(),
-    level2: String(source.level2Name || source.level2 || "").trim(),
-    level3: String(source.level3Name || source.level3 || "").trim(),
-  };
+function setCreationIndustryTemplateBrowserPath(template = {}) {
+  state.creationIndustryTemplateBrowser.parentId = template.parentId || "0";
 }
 
-function sortCreationIndustryTemplateRows(left, right) {
-  return (
-    (Number(left.level1Order) || 0) - (Number(right.level1Order) || 0) ||
-    (Number(left.level2Order) || 0) - (Number(right.level2Order) || 0) ||
-    (Number(left.level3Order) || 0) - (Number(right.level3Order) || 0) ||
-    (Number(left.level4Order) || 0) - (Number(right.level4Order) || 0) ||
-    String(left.categoryPath || left.label || "").localeCompare(String(right.categoryPath || right.label || ""), "zh-Hans-CN")
-  );
+function getCreationIndustryTemplateBrowserNode() {
+  return state.creationCategoryTemplatesModule?.getCreationCategoryNode(state.creationIndustryTemplateBrowser.parentId);
 }
 
-function filterCreationIndustryTemplateRowsForLevel(level, browserPath = state.creationIndustryTemplateBrowser) {
-  return getCreationCategoryTemplateOptions().filter((template) => {
-    if (level > 1 && template.level1Name !== browserPath.level1) {
-      return false;
-    }
-    if (level > 2 && template.level2Name !== browserPath.level2) {
-      return false;
-    }
-    if (level > 3 && template.level3Name !== browserPath.level3) {
-      return false;
-    }
-    return true;
-  }).sort(sortCreationIndustryTemplateRows);
+function getCreationIndustryTemplateLevelOptions() {
+  return state.creationCategoryTemplatesModule?.getCreationCategoryChildren(state.creationIndustryTemplateBrowser.parentId) || [];
 }
 
-function getCreationIndustryTemplateLevelOptions(level, browserPath = state.creationIndustryTemplateBrowser) {
-  if (level === 2 && !browserPath.level1) {
-    return [];
-  }
-  if (level === 3 && (!browserPath.level1 || !browserPath.level2)) {
-    return [];
-  }
-  if (level === 4 && (!browserPath.level1 || !browserPath.level2 || !browserPath.level3)) {
-    return [];
-  }
-
-  const rows = filterCreationIndustryTemplateRowsForLevel(level, browserPath);
-  if (level === 4) {
-    return rows.map((template) => ({
-      count: 1,
-      name: template.label,
-      order: Number(template.level4Order) || 0,
-      template,
-    }));
-  }
-
-  const nameKey = `level${level}Name`;
-  const orderKey = `level${level}Order`;
-  const map = new Map();
-  rows.forEach((template) => {
-    const name = String(template[nameKey] || "").trim();
-    if (!name) {
-      return;
-    }
-
-    const entry = map.get(name) || {
-      categoryPath: getCreationIndustryTemplateLevelPath(level, name, browserPath),
-      count: 0,
-      name,
-      order: Number(template[orderKey]) || 0,
-    };
-    entry.count += 1;
-    map.set(name, entry);
-  });
-
-  return [...map.values()].sort((left, right) => {
-    return left.order - right.order || left.name.localeCompare(right.name, "zh-Hans-CN");
-  });
-}
-
-function updateCreationIndustryTemplateBrowserLevel(level, name) {
-  const key = `level${level}`;
-  const nextPath = { ...state.creationIndustryTemplateBrowser, [key]: String(name || "").trim() };
-  if (level <= 1) {
-    nextPath.level2 = "";
-  }
-  if (level <= 2) {
-    nextPath.level3 = "";
-  }
+function updateCreationIndustryTemplateBrowserLevel(parentId) {
   if (refs.creationIndustryTemplateInput) {
     refs.creationIndustryTemplateInput.value = "general";
   }
-  setCreationIndustryTemplateBrowserPath(nextPath);
+  setCreationIndustryTemplateBrowserPath({ parentId });
   if (refs.creationIndustryTemplateSearchInput) {
     refs.creationIndustryTemplateSearchInput.value = "";
   }
@@ -10196,66 +10360,42 @@ function updateCreationIndustryTemplateBrowserLevel(level, name) {
   setCreationIndustryTemplateBrowserOpen(true);
 }
 
-function getCreationIndustryTemplateLevelPath(level, name, browserPath = state.creationIndustryTemplateBrowser) {
-  if (level === 2) {
-    return [browserPath.level1, name].filter(Boolean).join(" > ");
-  }
-  if (level === 3) {
-    return [browserPath.level1, browserPath.level2, name].filter(Boolean).join(" > ");
-  }
-  return "";
-}
-
 function createCreationIndustryTemplateButton({
   categoryPath = "",
-  level = 1,
-  name = "",
+  label,
+  id,
+  hasDuplicateName,
   selected = false,
-  template = null,
-} = {}) {
+  value,
+}) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "creation-industry-option";
   button.classList.toggle("is-selected", selected);
-  const title = document.createElement("strong");
-  const meta = document.createElement("small");
-  let metaText = categoryPath;
-
-  if (template) {
-    button.dataset.creationIndustryTemplateValue = template.value;
-    title.textContent = template.label;
-    metaText = template.categoryPath || template.code || "";
-    meta.textContent = metaText;
-    button.title = [template.label, metaText].filter(Boolean).join(" · ");
-    button.append(title, meta);
-    return button;
+  if (value) {
+    button.dataset.creationIndustryTemplateValue = value;
+  } else {
+    button.dataset.creationIndustryCategoryId = id;
   }
 
-  button.dataset.creationIndustryLevel = String(level);
-  button.dataset.creationIndustryName = name;
-  button.setAttribute("aria-expanded", selected ? "true" : "false");
-  title.textContent = name;
-  meta.textContent = metaText;
-  button.title = [name, metaText].filter(Boolean).join(" · ");
+  const title = document.createElement("strong");
+  title.textContent = label;
+  const metaText = [
+    categoryPath === label ? "" : categoryPath,
+    hasDuplicateName ? "ID " + id : "",
+  ].filter(Boolean).join(" · ");
+  button.title = [label, metaText].filter(Boolean).join(" · ");
   button.appendChild(title);
   if (metaText) {
+    const meta = document.createElement("small");
+    meta.textContent = metaText;
     button.appendChild(meta);
   }
   return button;
 }
 
 function getCreationIndustryTemplateActiveLevel() {
-  const browserPath = state.creationIndustryTemplateBrowser;
-  if (!browserPath.level1) {
-    return 1;
-  }
-  if (!browserPath.level2) {
-    return 2;
-  }
-  if (!browserPath.level3) {
-    return 3;
-  }
-  return 4;
+  return (getCreationIndustryTemplateBrowserNode()?.level || 0) + 1;
 }
 
 function focusCreationIndustryTemplateBrowserOnSelectedTemplate() {
@@ -10271,32 +10411,8 @@ function focusCreationIndustryTemplateBrowserOnSelectedTemplate() {
 }
 
 function goBackCreationIndustryTemplateLevel() {
-  const activeLevel = getCreationIndustryTemplateActiveLevel();
-  if (activeLevel <= 1) {
-    return;
-  }
-
-  const nextPath = { ...state.creationIndustryTemplateBrowser };
-  if (activeLevel === 2) {
-    nextPath.level1 = "";
-    nextPath.level2 = "";
-    nextPath.level3 = "";
-  } else if (activeLevel === 3) {
-    nextPath.level2 = "";
-    nextPath.level3 = "";
-  } else {
-    nextPath.level3 = "";
-  }
-
-  if (refs.creationIndustryTemplateInput) {
-    refs.creationIndustryTemplateInput.value = "general";
-  }
-  if (refs.creationIndustryTemplateSearchInput) {
-    refs.creationIndustryTemplateSearchInput.value = "";
-  }
-  setCreationIndustryTemplateBrowserPath(nextPath);
-  renderCreationIndustryTemplateBrowser();
-  setCreationIndustryTemplateBrowserOpen(true);
+  const node = getCreationIndustryTemplateBrowserNode();
+  if (node) updateCreationIndustryTemplateBrowserLevel(node.parentId);
 }
 
 function getCreationIndustryTemplateDisplayName(currentTemplate = getCreationSelectedIndustryTemplate()) {
@@ -10306,12 +10422,7 @@ function getCreationIndustryTemplateDisplayName(currentTemplate = getCreationSel
   if (currentTemplate.value && currentTemplate.value !== "general") {
     return currentTemplate.label || currentTemplate.value;
   }
-  return (
-    state.creationIndustryTemplateBrowser.level3 ||
-    state.creationIndustryTemplateBrowser.level2 ||
-    state.creationIndustryTemplateBrowser.level1 ||
-    CREATION_INDUSTRY_TEMPLATE_EMPTY_LABEL
-  );
+  return getCreationIndustryTemplateBrowserNode()?.label || CREATION_INDUSTRY_TEMPLATE_EMPTY_LABEL;
 }
 
 function setCreationIndustryTemplateBrowserOpen(open) {
@@ -10324,9 +10435,8 @@ function setCreationIndustryTemplateBrowserOpen(open) {
 }
 
 function renderCreationIndustryTemplateCurrentLevel(level) {
-  const options = getCreationIndustryTemplateLevelOptions(level);
+  const options = getCreationIndustryTemplateLevelOptions();
   const currentTemplate = getCreationSelectedIndustryTemplate();
-  const selectedName = state.creationIndustryTemplateBrowser[`level${level}`] || "";
   const list = document.createElement("div");
   list.className = "creation-industry-option-list";
 
@@ -10341,12 +10451,14 @@ function renderCreationIndustryTemplateCurrentLevel(level) {
     empty.textContent = "暂无下一级类目。";
     list.appendChild(empty);
   } else {
-    options.forEach((option) => {
-      const selected = option.template
-        ? currentTemplate.value === option.template.value
-        : selectedName === option.name;
-      list.appendChild(createCreationIndustryTemplateButton({ ...option, level, selected }));
-    });
+    for (const node of options) {
+      const template = node.isLeaf ? normalizeCreationIndustryTemplate(node.id) : null;
+      list.appendChild(createCreationIndustryTemplateButton({
+        ...node,
+        value: template?.value,
+        selected: currentTemplate.value === template?.value,
+      }));
+    }
   }
 
   return {
@@ -10370,17 +10482,16 @@ function renderCreationIndustryTemplateSearchResults(query) {
   } else if (results.length === 0) {
     const empty = document.createElement("p");
     empty.className = "creation-industry-empty";
-    empty.textContent = "没有匹配的四级类目。";
+    empty.textContent = "没有匹配的类目。";
     list.appendChild(empty);
   } else {
-    results.forEach((template) => {
-      list.appendChild(
-        createCreationIndustryTemplateButton({
-          selected: getCreationSelectedIndustryTemplate().value === template.value,
-          template,
-        }),
-      );
-    });
+    const selectedValue = getCreationSelectedIndustryTemplate().value;
+    for (const template of results) {
+      list.appendChild(createCreationIndustryTemplateButton({
+        ...template,
+        selected: selectedValue === template.value,
+      }));
+    }
   }
 
   return {
@@ -10555,6 +10666,7 @@ function toggleCreationSelectedRole(role) {
 function getCreationPreviewSlots(count = getCreationSelectedImageCount()) { if (Number(count) === 0) return []; const selectedRoles = normalizeCreationRoleIds(state.creationSelectedRoles); const roleIds = selectedRoles.length > 0 ? selectedRoles : getDefaultCreationRoleIds(count); return roleIds.map((role) => CREATION_PREVIEW_SLOTS.find((slot) => slot.role === role)).filter(Boolean); }
 
 function resetCreationDraftPreview() {
+  state.creation.draftRevision = (state.creation.draftRevision || 0) + 1;
   creationPlanPreviewRequests.invalidate();
   state.creation.marketingPreviewProgress = null;
   state.creation.marketingPreviewSelected = false;
@@ -10572,8 +10684,10 @@ function getCreationStatusLabel(status) {
   return CREATION_ITEM_STATUS_LABELS[String(status || "")] || "处理中";
 }
 
+const isCreationItemPendingAdjustment = (item) => ["duplicate-task", "fusion-information"].includes(item.evidenceRequirement?.code);
+
 function getCreationItemStatusLabel(item = {}) {
-  if (item.evidenceRequirement?.code === "duplicate-task") return "待调整";
+  if (isCreationItemPendingAdjustment(item)) return "待调整";
   if (item.status === "missing" || (item.status === "failed" && !getImageUrl(item))) return "缺失";
   if (item.evidenceBlocked || item.status === "skipped") return "已跳过";
   const base = getCreationStatusLabel(item.status);
@@ -10639,19 +10753,28 @@ function setCreationRecordFeedback(message = "", kind = "") {
   refs.creationRecordActionFeedback.dataset.state = kind || "";
 }
 
-function refreshCreationRecordSets() {
-  if (state.creation.generating || state.creation.planning || state.creation.listingBatchGenerating || state.creation.recordDeleteBusy || state.creation.recordTemuExportBusy || creationRecordRefreshPromise) {
-    return;
+function refreshCreationRecordSets({ more = false, delay = 0 } = {}) {
+  if (state.activeView !== "creation-record") return Promise.resolve();
+  const key = getCreationRecordListFilterSignature();
+  clearTimeout(creationRecordRefreshTimer);
+  if (delay) {
+    renderCreationRecordView();
+    creationRecordRefreshTimer = setTimeout(() => refreshCreationRecordSets(), delay);
+    return Promise.resolve();
   }
-
-  creationRecordRefreshPromise = loadCreationSets()
-    .catch((error) => {
-      setCreationRecordFeedback(error instanceof Error ? error.message : String(error), "error");
-    })
-    .finally(() => {
-      creationRecordRefreshPromise = null;
-      renderCreationRecordView();
-    });
+  const request = creationRecordBrowser.refresh(key, { more });
+  renderCreationRecordView();
+  return request.then((entry) => {
+    if (state.activeView !== "creation-record" || key !== getCreationRecordListFilterSignature()) return;
+    for (const row of entry.page?.sets || []) {
+      if (creationRecordCheckedRows.has(row.setId)) creationRecordCheckedRows.set(row.setId, row);
+    }
+    renderCreationRecordView();
+    if (!entry.error && (entry.progress || entry.retry || entry.page?.checking)) {
+      clearTimeout(creationRecordRefreshTimer);
+      creationRecordRefreshTimer = setTimeout(() => refreshCreationRecordSets(), 500);
+    }
+  });
 }
 
 async function writeTextToClipboard(text, failureMessage = "当前浏览器不支持复制图片路径。") {
@@ -12601,7 +12724,7 @@ function upsertCreationSet(set) {
     state.creation.currentSet = normalized;
   }
   syncActiveCreationQueueSet(normalized);
-  if (state.activeView === "creationRecord") renderCreationRecordView();
+  if (state.activeView === "creation-record") refreshCreationRecordSets({ delay: 150 });
 
   return normalized;
 }
@@ -12669,7 +12792,7 @@ function upsertCreationSetForStream(set, { queueJob } = {}) {
     if (shouldSyncCreationQueueJobCurrentSet(state.creation, queueJob)) {
       state.creation.currentSet = normalized;
     }
-    if (state.activeView === "creationRecord") renderCreationRecordView();
+    if (state.activeView === "creation-record") renderCreationRecordView();
     return normalized;
   }
 
@@ -12677,7 +12800,7 @@ function upsertCreationSetForStream(set, { queueJob } = {}) {
 }
 
 function getCreationStreamCurrentSet({ queueJob } = {}) {
-  return queueJob?.set ? normalizeCreationSetForView(queueJob.set) : getCreationCurrentSet();
+  return queueJob?.set || getCreationCurrentSet();
 }
 
 function shouldApplyCreationStreamItemUpdate(itemId, patch = {}, context = {}) {
@@ -12713,19 +12836,22 @@ function updateCreationStreamItem(itemId, patch = {}, context = {}) {
     nextItems.push(nextItem);
   }
 
-  const nextSet = normalizeCreationSetForView({
+  const nextSet = {
     ...currentSet,
     ...patch.set,
     items: nextItems,
     updatedAt: patch.updatedAt || nowIso(),
     status: patch.setStatus || currentSet.status,
-  });
-  queueJob.set = nextSet;
-  state.creation.sets = [nextSet, ...state.creation.sets.filter((entry) => entry.setId !== nextSet.setId)];
+  };
+  const normalizedSet = patch.set || index < 0 || nextItem.slotIndex !== existing.slotIndex
+    ? normalizeCreationSetForView(nextSet)
+    : { ...nextSet, ...resolveCreationPlanCounts(nextSet) };
+  queueJob.set = normalizedSet;
+  state.creation.sets = [normalizedSet, ...state.creation.sets.filter((entry) => entry.setId !== normalizedSet.setId)];
   if (shouldSyncCreationQueueJobCurrentSet(state.creation, queueJob)) {
-    state.creation.currentSet = nextSet;
+    state.creation.currentSet = normalizedSet;
   }
-  return nextSet;
+  return normalizedSet;
 }
 
 function shouldShowCreationCardLoading(item = {}, showRecordActions = false) {
@@ -12862,7 +12988,8 @@ function createCreationCard(item = {}, fallbackIndex = 0, options = {}) {
 
   const title = document.createElement("strong");
   title.dataset.creationCardTitle = "true";
-  title.textContent = getCreationItemDisplayTitle(item, CREATION_PREVIEW_SLOTS[fallbackIndex]?.title || `第 ${fallbackIndex + 1} 张`);
+  title.textContent = getCreationItemCardTitle(item, CREATION_PREVIEW_SLOTS[fallbackIndex]?.title || `第 ${fallbackIndex + 1} 张`);
+  title.title = title.textContent;
   head.appendChild(title);
 
   const status = document.createElement("span");
@@ -12922,7 +13049,8 @@ function createCreationCard(item = {}, fallbackIndex = 0, options = {}) {
     placeholder.textContent = ["missing", "failed"].includes(item.status)
       ? "缺失"
       : evidenceRequirement
-      ? evidenceRequirement.code === "duplicate-task" ? "画面重复，待调整后生成" : `缺少${evidenceRequirement.label}，已跳过生成`
+      ? evidenceRequirement.code === "fusion-information" ? evidenceRequirement.message
+        : evidenceRequirement.code === "duplicate-task" ? "画面重复，待调整后生成" : `缺少${evidenceRequirement.label}，已跳过生成`
       : isCreationMissingAssetItem(item)
         ? "历史图片文件缺失，可一键补图"
         : "等待生成";
@@ -12939,7 +13067,7 @@ function createCreationCard(item = {}, fallbackIndex = 0, options = {}) {
   if (item.evidenceBlocked) {
     const missingBadge = document.createElement("span");
     missingBadge.className = "creation-card-missing-badge";
-    missingBadge.textContent = item.evidenceRequirement?.code === "duplicate-task" ? "待调整" : "缺数据";
+    missingBadge.textContent = isCreationItemPendingAdjustment(item) ? "待调整" : "缺数据";
     missingBadge.title = item.evidenceRequirement?.message || "缺少生成这张图所需的数据";
     card.appendChild(missingBadge);
   }
@@ -13008,40 +13136,8 @@ function syncCreationResultGrid(items = [], { keyScope = "", logGroupId = "" } =
   });
 }
 
-function getCreationRecordSearchText(set = {}) {
-  return [
-    set.productName,
-    set.productDescription,
-    set.platform,
-    set.platformLabel,
-    set.scenario,
-    set.scenarioLabel,
-    set.visualLanguage,
-    set.visualLanguageLabel,
-    set.industryTemplate,
-    set.industryTemplateLabel,
-    set.industryTemplatePath,
-    set.targetLanguage,
-    set.targetLanguageLabel,
-    ...(Array.isArray(set.sellingPoints) ? set.sellingPoints : []),
-    ...(Array.isArray(set.referenceImageNames) ? set.referenceImageNames : []),
-    ...getCreationListingSearchValues(set),
-    ...(Array.isArray(set.items)
-      ? set.items.flatMap((item) => [item.title, item.role, item.prompt, item.marketingCopy, item.filename, item.relativePath])
-      : []),
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-}
-
-function getCreationRecordKeywordMatchedSets() {
-  const query = String(state.creation.recordQuery || "").trim().toLowerCase();
-  if (!query) {
-    return state.creation.sets;
-  }
-
-  return state.creation.sets.filter((set) => getCreationRecordSearchText(set).includes(query));
+function getCreationRecordPage() {
+  return creationRecordBrowser.getList(getCreationRecordListFilterSignature()).page;
 }
 
 function getCreationRecordTimeFilterSnapshot() {
@@ -13058,31 +13154,33 @@ function getCreationRecordFailureFilterSnapshot() {
   return filter;
 }
 
-function filterCreationRecordSets() {
-  const timeFilteredSets = filterCreationRecordSetsByTime(
-    getCreationRecordKeywordMatchedSets(),
-    getCreationRecordTimeFilterSnapshot(),
-  );
-  return filterCreationRecordSetsByFailure(
-    timeFilteredSets,
-    getCreationRecordFailureFilterSnapshot(),
-    getCreationProgressSummary,
-  );
-}
-
-function toggleCreationRecordSelectAll() {
-  const filteredSets = filterCreationRecordSets();
-  if (filteredSets.length === 0) return;
-
-  const selectedIds = new Set(state.creation.recordCheckedSetIds);
-  const filteredIds = filteredSets.map((set) => set.setId).filter(Boolean);
-  const allSelected = filteredIds.length > 0 && filteredIds.every((setId) => selectedIds.has(setId));
-  filteredIds.forEach((setId) => {
-    if (allSelected) selectedIds.delete(setId);
-    else selectedIds.add(setId);
-  });
-  state.creation.recordCheckedSetIds = [...selectedIds];
+async function toggleCreationRecordSelectAll() {
+  const key = getCreationRecordListFilterSignature();
+  if (!getCreationRecordPage()?.matched || creationRecordTargetRequest) return;
+  creationRecordTargetRequest = true;
   renderCreationRecordView();
+  try {
+    const { sets, matchKey } = await creationRecordBrowser.targets(key);
+    if (key !== getCreationRecordListFilterSignature() || state.activeView !== "creation-record") return;
+    const selectedIds = new Set(state.creation.recordCheckedSetIds);
+    const allSelected = sets.length > 0 && sets.every((row) => selectedIds.has(row.setId));
+    for (const row of sets) {
+      if (allSelected) {
+        selectedIds.delete(row.setId);
+        creationRecordCheckedRows.delete(row.setId);
+      } else {
+        selectedIds.add(row.setId);
+        creationRecordCheckedRows.set(row.setId, row);
+      }
+    }
+    creationRecordSelectionVersion = { key, matchKey, sets };
+    state.creation.recordCheckedSetIds = [...selectedIds];
+  } catch (error) {
+    setCreationRecordFeedback(error.message, "error");
+  } finally {
+    creationRecordTargetRequest = false;
+    refreshCreationRecordSets();
+  }
 }
 
 function hasCreationRecordActiveFilters() {
@@ -13104,67 +13202,72 @@ function getCreationRecordFilterLabel() {
   return labels.join("、");
 }
 
-function renderCreationRecordTimeFilters(keywordMatchedSets = getCreationRecordKeywordMatchedSets()) {
+function renderCreationRecordTimeFilters(page) {
   if (!refs.creationRecordTimeFilters) return;
   const filters = getCreationRecordTimeFilterSnapshot();
+  const failureFilter = getCreationRecordFailureFilterSnapshot();
+  const signature = JSON.stringify([filters, failureFilter, page?.timeOptions, page?.severeCount]);
+  if (creationRecordRenderedFilters === signature) return;
+  creationRecordRenderedFilters = signature;
+  const options = page?.timeOptions || [
+    { value: "all", label: "全部" },
+    { value: "today", label: "今天" },
+    { value: "recent", label: "近 7 天" },
+    { value: "older", label: "更早" },
+  ];
   refs.creationRecordTimeFilters.replaceChildren();
-  buildCreationRecordTimeFilterOptions(keywordMatchedSets).forEach((option) => {
+  for (const option of options) {
     const button = document.createElement("button");
-    const isActive = option.value === filters.window;
     button.type = "button";
     button.className = "toolbar-button creation-record-time-filter";
     button.dataset.creationRecordTimeFilter = option.value;
-    button.setAttribute("aria-pressed", String(isActive));
-    button.textContent = `${option.label} · ${option.count}`;
+    button.setAttribute("aria-pressed", String(option.value === filters.window));
+    button.textContent = option.count === undefined ? option.label : `${option.label} · ${option.count}`;
     button.addEventListener("click", () => {
       state.creation.recordTimeFilter = option.value;
       state.creation.recordDateFilter = "";
       state.creation.recordDetailExpanded = false;
-      state.creation.recordListScrollTop = 0;
-      if (refs.creationRecordSetList) refs.creationRecordSetList.scrollTop = 0;
-      renderCreationRecordView();
+      refreshCreationRecordSets();
     });
     refs.creationRecordTimeFilters.appendChild(button);
-  });
+  }
 
-  const severeFailureSets = filterCreationRecordSetsByFailure(
-    filterCreationRecordSetsByTime(keywordMatchedSets, filters),
-    "severe",
-    getCreationProgressSummary,
-  );
-  const failureFilter = getCreationRecordFailureFilterSnapshot();
   const failureButton = document.createElement("button");
   failureButton.type = "button";
   failureButton.className = "toolbar-button creation-record-time-filter";
   failureButton.dataset.creationRecordSevereFailureFilter = "true";
   failureButton.setAttribute("aria-pressed", String(failureFilter === "severe"));
   failureButton.title = "仅显示生成已结束、计划至少 10 张且成功少于 10 张的套图";
-  failureButton.textContent = `严重失败 · ${severeFailureSets.length}`;
+  failureButton.textContent = page ? `严重失败 · ${page.severeCount}` : "严重失败";
   failureButton.addEventListener("click", () => {
     state.creation.recordFailureFilter = failureFilter === "severe" ? "all" : "severe";
     state.creation.recordDetailExpanded = false;
-    state.creation.recordListScrollTop = 0;
-    if (refs.creationRecordSetList) refs.creationRecordSetList.scrollTop = 0;
-    renderCreationRecordView();
+    refreshCreationRecordSets();
   });
   refs.creationRecordTimeFilters.appendChild(failureButton);
 }
 
-function getCreationRecordSelectedSet() {
-  const sets = filterCreationRecordSets();
-  return sets.find((set) => set.setId === state.creation.recordSetId) || sets[0] || null;
+function getCreationRecordSelectedRow() {
+  const sets = getCreationRecordPage()?.sets || [];
+  const pinned = workbenchTaskRecordRow && workbenchTaskRecordRow.row.setId === state.creation.recordSetId &&
+    workbenchTaskRecordRow.filterKey === getCreationRecordListFilterSignature() ? workbenchTaskRecordRow.row : null;
+  return sets.find((row) => row.setId === state.creation.recordSetId) || pinned || sets[0] || null;
 }
 
-function getCreationRecordDeleteTargetsForMode(mode) {
-  return getCreationRecordDeleteTargets({
-    mode,
-    allSets: state.creation.sets,
-    filteredSets: filterCreationRecordSets(),
-    currentSetId: getCreationRecordSelectedSet()?.setId || "",
-    checkedSetIds: state.creation.recordCheckedSetIds,
-    query: state.creation.recordQuery,
-    hasFilter: hasCreationRecordActiveFilters(),
-  });
+function getCreationRecordSelectedSet() {
+  const row = getCreationRecordSelectedRow();
+  return row ? creationRecordBrowser.getDetail(row.setId)?.set || null : null;
+}
+
+async function getCreationRecordDeleteTargetsForMode(mode, key) {
+  const row = getCreationRecordSelectedRow();
+  if (mode === "current" && !row) return [];
+  if (mode === "filtered" && !hasCreationRecordActiveFilters()) return [];
+  const options = mode === "filtered" ? {} : {
+    ids: mode === "current" ? [row.setId] : state.creation.recordCheckedSetIds,
+  };
+  const { sets } = await creationRecordBrowser.targets(key, options);
+  return sets;
 }
 
 function closeCreationRecordDeleteDialog({ force = false } = {}) {
@@ -13172,15 +13275,23 @@ function closeCreationRecordDeleteDialog({ force = false } = {}) {
   refs.creationRecordDeleteDialog.close();
 }
 
-function requestCreationRecordDelete(mode) {
-  if (state.creation.generating || state.creation.planning || state.creation.recordDeleteBusy || state.creation.recordTemuExportBusy) return;
+async function requestCreationRecordDelete(mode) {
+  if (creationRecordTargetRequest || state.creation.generating || state.creation.planning || state.creation.recordDeleteBusy || state.creation.recordTemuExportBusy || state.creation.listingBatchGenerating) return;
+  const key = getCreationRecordListFilterSignature();
+  creationRecordTargetRequest = true;
+  renderCreationRecordView();
   let targets;
   try {
-    targets = getCreationRecordDeleteTargetsForMode(mode);
+    targets = await getCreationRecordDeleteTargetsForMode(mode, key);
   } catch (error) {
     setCreationRecordFeedback(error instanceof Error ? error.message : String(error), "error");
     return;
+  } finally {
+    creationRecordTargetRequest = false;
+    renderCreationRecordView();
   }
+  if (state.activeView !== "creation-record" || key !== getCreationRecordListFilterSignature()
+    || state.creation.generating || state.creation.planning || state.creation.listingBatchGenerating || state.creation.recordTemuExportBusy) return;
   if (targets.length === 0) {
     const message = mode === "filtered" && !hasCreationRecordActiveFilters()
       ? "请先输入搜索条件或选择时间，再删除筛选结果。"
@@ -13215,8 +13326,8 @@ async function confirmCreationRecordDelete() {
   if (state.creation.recordDeleteBusy || !state.creation.recordDeleteRequest) return;
   const setIds = normalizeCreationRecordDeleteSetIds(state.creation.recordDeleteRequest.setIds);
   const deletedIds = new Set(setIds);
-  const filteredSetsBeforeDelete = filterCreationRecordSets();
-  const selectedSetIdBeforeDelete = getCreationRecordSelectedSet()?.setId || "";
+  const filteredSetsBeforeDelete = getCreationRecordPage()?.sets || [];
+  const selectedSetIdBeforeDelete = getCreationRecordSelectedRow()?.setId || "";
   state.creation.recordDeleteBusy = true;
   refs.creationRecordDeleteConfirmButton.disabled = true;
   refs.creationRecordDeleteCancelButton.disabled = true;
@@ -13235,6 +13346,8 @@ async function confirmCreationRecordDelete() {
     }
 
     state.creation.sets = state.creation.sets.filter((set) => !deletedIds.has(set.setId));
+    creationRecordBrowser.remove(deletedIds);
+    for (const id of deletedIds) creationRecordCheckedRows.delete(id);
     state.creation.recordCheckedSetIds = state.creation.recordCheckedSetIds.filter((setId) => !deletedIds.has(setId));
     state.creation.recordSetId = resolveCreationRecordSelectionAfterDelete({
       filteredSets: filteredSetsBeforeDelete,
@@ -13265,7 +13378,7 @@ async function confirmCreationRecordDelete() {
   } finally {
     state.creation.recordDeleteBusy = false;
     renderCreationView();
-    renderCreationRecordView();
+    refreshCreationRecordSets();
   }
 }
 
@@ -13324,6 +13437,16 @@ const creationListingController = createCreationListingController({
   compactErrorMessage,
   downloadTextFile: downloadCreationRecordTextFile,
   fetchImpl: (...args) => fetch(...args),
+  getBatchSets: async ({ selectedOnly, checkedIds }) => {
+    const key = getCreationRecordListFilterSignature();
+    const { sets } = await creationRecordBrowser.targets(key, selectedOnly ? { ids: checkedIds } : { missingListings: true });
+    if (state.activeView !== "creation-record" || state.creation.recordDeleteBusy || state.creation.recordTemuExportBusy) return [];
+    return sets;
+  },
+  getBatchCounts: () => ({
+    missing: getCreationRecordPage()?.missingListings || 0,
+    checked: state.creation.recordCheckedSetIds.length,
+  }),
   getRequestConfig: getBrowserPrivateConfigRequestPayload,
   getReasoningEffort: () => getSelectedReasoningEffort(refs.creationReasoningEffortInput),
   getSelectedSet: getCreationRecordSelectedSet,
@@ -13342,17 +13465,19 @@ const creationListingController = createCreationListingController({
 });
 const creationRecordTemuExportController = createCreationTemuExportController({
   state,
-  getCurrentSetIds: () => state.creation.sets.map((set) => set?.setId),
-  getCurrentSets: () => state.creation.sets,
+  getCurrentSetIds: () => state.creation.recordCheckedSetIds,
+  getCurrentSets: () => [...creationRecordCheckedRows.values()].map((row) =>
+    creationRecordBrowser.getDetail(row.setId)?.set || row,
+  ),
   isMutationBusy: () => Boolean(
     state.creation.generating ||
     state.creation.planning ||
     state.creation.recordDeleteBusy ||
     state.creation.listingBatchGenerating ||
     state.creation.listingGeneratingSetId ||
-    creationRecordRefreshPromise
+    creationRecordTargetRequest
   ),
-  refreshSets: () => loadCreationSets(),
+  refreshSets: () => refreshCreationRecordSets(),
   setRecordFeedback: setCreationRecordFeedback,
   renderRecordView: renderCreationRecordView,
   compactErrorMessage,
@@ -13361,7 +13486,32 @@ const creationRecordTemuExportController = createCreationTemuExportController({
 });
 
 const temuWorkbenchLauncher = createTemuWorkbenchLauncher({
-  openExportDialog: () => creationRecordTemuExportController.openExportDialog(),
+  openExportDialog: async () => {
+    if (creationRecordTargetRequest) return;
+    const ids = state.creation.recordCheckedSetIds;
+    if (ids.length) {
+      creationRecordTargetRequest = true;
+      try {
+        const { sets } = await creationRecordBrowser.targets(getCreationRecordListFilterSignature(), { ids });
+        const details = await Promise.all(sets.map(async (row) => {
+          const detail = creationRecordBrowser.loadDetail(row);
+          await detail.pending;
+          if (detail.error || !detail.set) throw new Error(detail.error || "无法读取所选套图详情。");
+          return detail.set;
+        }));
+        creationRecordCheckedRows.clear();
+        for (const set of details) creationRecordCheckedRows.set(set.setId, set);
+        state.creation.recordCheckedSetIds = sets.map((row) => row.setId);
+      } catch (error) {
+        setCreationRecordFeedback(error.message, "error");
+        return;
+      } finally {
+        creationRecordTargetRequest = false;
+        renderCreationRecordView();
+      }
+    }
+    creationRecordTemuExportController.openExportDialog();
+  },
 });
 async function fetchCreationRecordPathReport(set) {
   if (!set?.setId) {
@@ -13449,7 +13599,7 @@ function shouldAutoGenerateCreationListings(completedSet = getCreationCurrentSet
 
 function getCreationRecordItemById(itemId, setId = "") {
   const selectedSet = setId
-    ? state.creation.sets.find((set) => set.setId === setId) || null
+    ? creationRecordBrowser.getDetail(setId)?.set || null
     : getCreationRecordSelectedSet();
   if (!selectedSet || !itemId) {
     return null;
@@ -13533,97 +13683,118 @@ async function copyCreationRecordItemFullPath(itemId, setId = "") {
 }
 
 function getCreationRecordListFilterSignature() {
-  const filters = getCreationRecordTimeFilterSnapshot();
-  return JSON.stringify([
-    String(state.creation.recordQuery || "").trim().toLowerCase(),
-    filters.window,
-    filters.date,
-    getCreationRecordFailureFilterSnapshot(),
-  ]);
+  const { window, date } = getCreationRecordTimeFilterSnapshot();
+  return new URLSearchParams({
+    query: String(state.creation.recordQuery || "").trim().toLowerCase(),
+    window,
+    date,
+    failure: getCreationRecordFailureFilterSnapshot(),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+  }).toString();
 }
 
-function renderCreationRecordSetList(filteredSets = filterCreationRecordSets()) {
-  if (!refs.creationRecordSetList) {
-    return;
-  }
-
-  const filterSignature = getCreationRecordListFilterSignature();
-  if (state.creation.recordListState?.filterSignature === filterSignature) {
-    state.creation.recordListScrollTop = Number(refs.creationRecordSetList.scrollTop) || 0;
-  } else {
-    state.creation.recordListScrollTop = 0;
-  }
-  const listModel = buildCreationRecordListModel(filteredSets, {
-    state: state.creation.recordListState,
-    filterSignature,
-  });
-  state.creation.recordListState = listModel.state;
-  refs.creationRecordSetList.replaceChildren();
-  const selectedSet = getCreationRecordSelectedSet();
-  const selectedSetId = selectedSet?.setId || "";
-  const checkedSetIds = new Set(state.creation.recordCheckedSetIds);
-  refs.creationRecordSetList.setAttribute("aria-busy", String(state.assetLoading.creation));
+function renderCreationRecordSetList(entry, selectedRow) {
+  const list = refs.creationRecordSetList;
+  if (!list) return;
+  const key = getCreationRecordListFilterSignature();
+  const queryChanged = key !== creationRecordRenderedQuery;
+  const scrollTop = queryChanged ? entry.scrollTop : list.scrollTop;
+  const scrollLeft = list.scrollLeft;
+  creationRecordRenderedQuery = key;
+  const page = entry.page;
+  const sets = page?.sets || [];
+  const checkedIds = new Set(state.creation.recordCheckedSetIds);
+  const { matched = 0 } = page || {};
+  list.setAttribute("aria-busy", String(!page && !entry.error));
   if (refs.creationRecordListSummary) {
-    refs.creationRecordListSummary.textContent = `已显示 ${listModel.shownCount} / 匹配 ${listModel.totalCount}`;
+    refs.creationRecordListSummary.textContent = page ? `已显示 ${sets.length} / 匹配 ${matched}` : "";
   }
   if (refs.creationRecordSelectAllButton) {
-    const filteredIds = filteredSets.map((set) => set.setId).filter(Boolean);
-    const selectedCount = filteredIds.filter((setId) => checkedSetIds.has(setId)).length;
-    const allSelected = filteredIds.length > 0 && selectedCount === filteredIds.length;
-    refs.creationRecordSelectAllButton.disabled = state.assetLoading.creation
-      || Boolean(state.assetLoadErrors.creation)
-      || state.creation.recordDeleteBusy
-      || state.creation.recordTemuExportBusy
-      || filteredIds.length === 0;
+    const lastSelection = creationRecordSelectionVersion;
+    const matchingRows = matched === sets.length ? sets
+      : lastSelection?.key === key && lastSelection.matchKey === page?.matchKey ? lastSelection.sets : [];
+    const allSelected = matchingRows.length > 0 && matchingRows.every((row) => checkedIds.has(row.setId));
+    refs.creationRecordSelectAllButton.disabled = !matched || creationRecordTargetRequest
+      || state.creation.recordDeleteBusy || state.creation.recordTemuExportBusy;
     refs.creationRecordSelectAllButton.textContent = allSelected ? "取消全选" : "全选";
     refs.creationRecordSelectAllButton.setAttribute("aria-pressed", String(allSelected));
   }
   if (refs.creationRecordLoadMoreButton) {
-    refs.creationRecordLoadMoreButton.hidden = !listModel.hasMore;
-    refs.creationRecordLoadMoreButton.disabled = state.assetLoading.creation;
-    refs.creationRecordLoadMoreButton.textContent = listModel.hasMore
-      ? `加载更多（剩余 ${listModel.totalCount - listModel.shownCount}）`
-      : "已显示全部";
+    const hasMore = page?.nextOffset != null;
+    refs.creationRecordLoadMoreButton.hidden = !hasMore;
+    refs.creationRecordLoadMoreButton.disabled = Boolean(entry.pending);
+    refs.creationRecordLoadMoreButton.textContent = hasMore ? `加载更多（剩余 ${matched - sets.length}）` : "已显示全部";
   }
 
-  if (state.assetLoading.creation || state.assetLoadErrors.creation || listModel.visibleSets.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "creation-record asset-list-state";
-    empty.textContent = state.assetLoading.creation
-      ? "正在加载套图记录..."
-      : state.assetLoadErrors.creation
-        ? `加载失败：${state.assetLoadErrors.creation}`
-        : hasCreationRecordActiveFilters() ? "没有匹配的套图记录" : "暂无套图记录";
-    refs.creationRecordSetList.appendChild(empty);
+  if (!sets.length) {
+    creationRecordRowNodes.clear();
+    let empty = list.firstElementChild;
+    if (!empty?.classList.contains("asset-list-state")) {
+      empty = document.createElement("div");
+      empty.className = "creation-record asset-list-state";
+      list.replaceChildren(empty);
+    }
+    empty.textContent = entry.error || (entry.progress
+      ? `正在建立套图记录索引（${entry.progress.processed} / ${entry.progress.total}）…`
+      : !page ? "正在加载套图记录…" : hasCreationRecordActiveFilters() ? "没有匹配的套图记录" : "暂无套图记录");
     return;
   }
 
-  listModel.visibleSets.forEach((set) => {
-    refs.creationRecordSetList.appendChild(createCreationRecordListRow({
-      set,
-      selectedSetId,
-      checked: checkedSetIds.has(set.setId),
-      checkboxDisabled: state.creation.recordDeleteBusy,
-      getProgressSummary: getCreationProgressSummary,
-      getListingLabel: getCreationRecordListingMetaLabel,
-      formatPlatformLabel: formatCreationPlatformLabel,
-      formatTime,
-      documentRef: document,
-    }));
+  const visibleIds = new Set(sets.map((row) => row.setId));
+  if (!creationRecordRowNodes.size) list.replaceChildren();
+  for (const [id, cached] of creationRecordRowNodes) {
+    if (visibleIds.has(id)) continue;
+    cached.node.remove();
+    creationRecordRowNodes.delete(id);
+  }
+  sets.forEach((row, index) => {
+    const checked = checkedIds.has(row.setId);
+    const active = row.setId === selectedRow?.setId;
+    let cached = creationRecordRowNodes.get(row.setId);
+    if (cached?.revision !== row.revision || !cached) {
+      cached?.node.remove();
+      const node = createCreationRecordListRow({
+        set: row,
+        getProgressSummary: (set) => set.progress,
+        getListingLabel: (set) => set.hasListing ? "Listing" : "",
+        formatPlatformLabel: formatCreationPlatformLabel,
+        formatTime,
+        documentRef: document,
+      });
+      cached = { node, revision: row.revision, checkbox: node.querySelector("input"), button: node.querySelector("button") };
+      creationRecordRowNodes.set(row.setId, cached);
+    }
+    cached.checkbox.checked = checked;
+    cached.checkbox.disabled = state.creation.recordDeleteBusy || creationRecordTargetRequest;
+    cached.node.classList.toggle("is-checked", checked);
+    cached.button.classList.toggle("active", active);
+    if (active) cached.button.setAttribute("aria-current", "true");
+    else cached.button.removeAttribute("aria-current");
+    if (list.children[index] !== cached.node) list.insertBefore(cached.node, list.children[index] || null);
   });
-  refs.creationRecordSetList.scrollTop = state.creation.recordListScrollTop;
+  list.scrollTop = scrollTop;
+  list.scrollLeft = scrollLeft;
+}
+
+function loadCreationRecordDetail(row, options) {
+  if (!row) return;
+  const entry = creationRecordBrowser.loadDetail(row, options);
+  if (entry.pending && !entry.renderOnLoad) {
+    entry.renderOnLoad = true;
+    entry.pending.then(() => {
+      if (getCreationRecordSelectedRow()?.setId === row.setId) renderCreationRecordView();
+    });
+  }
 }
 
 function selectCreationRecord(setId) {
-  const set = filterCreationRecordSets().find((entry) => entry.setId === setId);
-  if (!set) {
-    return;
-  }
-
-  state.creation.recordListScrollTop = Number(refs.creationRecordSetList?.scrollTop) || 0;
-  state.creation.recordSetId = set.setId;
+  const row = getCreationRecordPage()?.sets.find((entry) => entry.setId === setId);
+  if (!row) return;
+  workbenchTaskRecordRow = null;
+  state.creation.recordSetId = row.setId;
   state.creation.recordDetailExpanded = false;
   setCreationRecordFeedback();
+  loadCreationRecordDetail(row, { force: true });
   renderCreationRecordView();
 }
 
@@ -13708,12 +13879,12 @@ async function repairCreationRecordIncompleteImages() {
 
   const recordRepairJob = { id: `creation-record-repair-${selectedSet.setId}`, set: normalizeCreationSetForView(selectedSet) };
   try {
-    await runCreationRepairRequest({ scope: "incomplete", set: selectedSet, streamContext: { queueJob: recordRepairJob } });
-    const refreshedSet = getCreationRecordSelectedSet();
-    const remainingCount = getCreationIncompleteItems(refreshedSet).length;
+    const refreshedSet = await runCreationRepairRequest({ scope: "incomplete", set: selectedSet, streamContext: { queueJob: recordRepairJob } });
+    const remainingCount = getCreationIncompleteItems(refreshedSet || recordRepairJob.set).length;
     setCreationRecordFeedback(remainingCount > 0 ? `仍有 ${remainingCount} 张图像未生成。` : missingAssetCount > 0 ? "缺失图像文件已补齐。" : "未生成图像已补齐。", remainingCount > 0 ? "error" : "success");
   } catch (error) {
     const message = compactErrorMessage(error instanceof Error ? error.message : String(error), "套图补图请求失败");
+    refreshCreationRecordSets();
     setCreationRecordFeedback(message, "error");
     showError(message);
   } finally {
@@ -13730,10 +13901,17 @@ async function repairCreationRecordIncompleteImages() {
 
 function toggleCreationRecordArchiveDetail() { state.creation.recordDetailExpanded = !state.creation.recordDetailExpanded; renderCreationRecordView(); }
 
-function renderCreationRecordArchiveDetail(set) {
+function renderCreationRecordArchiveDetail(set, placeholder) {
   if (!refs.creationRecordArchiveDetail) return;
   refs.creationRecordArchiveDetail.innerHTML = ""; const archive = refs.creationRecordArchiveDetail.closest(".creation-record-archive"); archive?.classList.toggle("is-empty", !set); refs.creationRecordArchiveDetail.classList.remove("is-toggleable", "is-expanded", "is-collapsed");
-  if (!set) { const empty = document.createElement("span"); empty.textContent = "还没有套图记录。"; refs.creationRecordArchiveDetail.appendChild(empty); return; }
+  if (!set) {
+    if (placeholder) {
+      const empty = document.createElement("span");
+      empty.textContent = placeholder;
+      refs.creationRecordArchiveDetail.appendChild(empty);
+    }
+    return;
+  }
   const progress = getCreationProgressSummary(set); const isExpanded = state.creation.recordDetailExpanded === true; refs.creationRecordArchiveDetail.classList.add("is-toggleable", isExpanded ? "is-expanded" : "is-collapsed");
   const language = getCreationSetLanguageLabel(set);
   const detailSummary = document.createElement("div"); detailSummary.className = "creation-record-detail-summary"; const summaryTitle = document.createElement("strong"); summaryTitle.textContent = `${set.productName || "未命名商品"}${language ? ` · ${language}` : ""}`; const summaryMeta = document.createElement("span"); summaryMeta.textContent = [set.platformLabel || formatCreationPlatformLabel(set.platform), `${progress.completed}/${progress.total}`, formatClock(set.createdAt)].filter(Boolean).join(" / "); detailSummary.append(summaryTitle, summaryMeta);
@@ -13760,13 +13938,25 @@ function renderCreationRecordArchiveDetail(set) {
 }
 
 function renderCreationRecordView() {
-  const keywordMatchedSets = getCreationRecordKeywordMatchedSets();
-  const filteredSets = filterCreationRecordSets();
-  const selectedSet = getCreationRecordSelectedSet();
+  if (state.activeView !== "creation-record") return;
+  const entry = creationRecordBrowser.getList(getCreationRecordListFilterSignature());
+  const page = entry.page;
+  const selectedRow = getCreationRecordSelectedRow();
+  if (page) state.creation.recordSetId = selectedRow?.setId || "";
+  loadCreationRecordDetail(selectedRow);
+  const detail = selectedRow ? creationRecordBrowser.getDetail(selectedRow.setId) : null;
+  const selectedSet = detail?.set || null;
   const recordIncompleteItems = getCreationIncompleteItems(selectedSet);
-  const existingSetIds = new Set(state.creation.sets.map((set) => set.setId));
-  const checkedCount = new Set(state.creation.recordCheckedSetIds.filter((setId) => existingSetIds.has(setId))).size;
-  const deleteBlocked = state.creation.generating || state.creation.planning || state.creation.recordDeleteBusy || state.creation.recordTemuExportBusy || state.creation.listingBatchGenerating;
+  const checkedCount = state.creation.recordCheckedSetIds.length;
+  const matchedCount = page?.matched || 0;
+  if (entry.error && page) {
+    creationRecordRefreshFeedback = entry.error;
+    setCreationRecordFeedback(entry.error, "error");
+  } else if (creationRecordRefreshFeedback) {
+    if (refs.creationRecordActionFeedback?.textContent === creationRecordRefreshFeedback) setCreationRecordFeedback("");
+    creationRecordRefreshFeedback = "";
+  }
+  const deleteBlocked = creationRecordTargetRequest || state.creation.generating || state.creation.planning || state.creation.recordDeleteBusy || state.creation.recordTemuExportBusy || state.creation.listingBatchGenerating;
   const temuStartBlocked = deleteBlocked || Boolean(state.creation.listingGeneratingSetId);
   if (refs.creationRecordSearchInput && refs.creationRecordSearchInput.value !== state.creation.recordQuery) {
     refs.creationRecordSearchInput.value = state.creation.recordQuery;
@@ -13775,28 +13965,28 @@ function renderCreationRecordView() {
   if (refs.creationRecordDateInput && refs.creationRecordDateInput.value !== timeFilters.date) {
     refs.creationRecordDateInput.value = timeFilters.date;
   }
-  renderCreationRecordTimeFilters(keywordMatchedSets);
+  renderCreationRecordTimeFilters(page);
   const hasActiveFilters = hasCreationRecordActiveFilters();
   if (refs.creationRecordResetFiltersButton) {
     refs.creationRecordResetFiltersButton.disabled = !hasActiveFilters;
   }
   if (refs.creationRecordCount) {
-    refs.creationRecordCount.textContent = hasActiveFilters
-      ? `${filteredSets.length} / ${state.creation.sets.length} 套`
-      : `${state.creation.sets.length} 套`;
+    refs.creationRecordCount.textContent = !page ? "" : hasActiveFilters
+      ? `${matchedCount} / ${page.total} 套`
+      : `${page.total} 套`;
   }
   if (refs.creationRecordReuseButton) {
     refs.creationRecordReuseButton.disabled = !selectedSet;
   }
   creationRecordTemuExportController.syncControls(temuStartBlocked, checkedCount);
-  const refreshBlocked = state.creation.listingBatchGenerating || state.creation.recordTemuExportBusy || Boolean(creationRecordRefreshPromise);
+  const refreshBlocked = state.creation.listingBatchGenerating || state.creation.recordTemuExportBusy || Boolean(entry.pending);
   if (refs.creationRecordRefreshButton) refs.creationRecordRefreshButton.disabled = refreshBlocked;
   if (refs.creationRecordRefreshMenuButton) refs.creationRecordRefreshMenuButton.disabled = refreshBlocked;
   if (refs.creationRecordDeleteCurrentButton) {
-    refs.creationRecordDeleteCurrentButton.disabled = deleteBlocked || !selectedSet;
+    refs.creationRecordDeleteCurrentButton.disabled = deleteBlocked || !selectedRow;
   }
   if (refs.creationRecordDeleteCurrentMenuButton) {
-    refs.creationRecordDeleteCurrentMenuButton.disabled = deleteBlocked || !selectedSet;
+    refs.creationRecordDeleteCurrentMenuButton.disabled = deleteBlocked || !selectedRow;
   }
   if (refs.creationRecordDeleteSelectedButton) {
     refs.creationRecordDeleteSelectedButton.disabled = deleteBlocked || checkedCount === 0;
@@ -13807,15 +13997,15 @@ function renderCreationRecordView() {
     refs.creationRecordDeleteSelectedMenuButton.textContent = checkedCount > 0 ? `删除选中 (${checkedCount})` : "删除选中";
   }
   if (refs.creationRecordDeleteFilteredButton) {
-    refs.creationRecordDeleteFilteredButton.disabled = deleteBlocked || !hasActiveFilters || filteredSets.length === 0;
-    refs.creationRecordDeleteFilteredButton.textContent = hasActiveFilters && filteredSets.length > 0
-      ? `删除筛选结果 (${filteredSets.length})`
+    refs.creationRecordDeleteFilteredButton.disabled = deleteBlocked || !hasActiveFilters || matchedCount === 0;
+    refs.creationRecordDeleteFilteredButton.textContent = hasActiveFilters && matchedCount > 0
+      ? `删除筛选结果 (${matchedCount})`
       : "删除筛选结果";
   }
   if (refs.creationRecordDeleteFilteredMenuButton) {
-    refs.creationRecordDeleteFilteredMenuButton.disabled = deleteBlocked || !hasActiveFilters || filteredSets.length === 0;
-    refs.creationRecordDeleteFilteredMenuButton.textContent = hasActiveFilters && filteredSets.length > 0
-      ? `删除筛选结果 (${filteredSets.length})`
+    refs.creationRecordDeleteFilteredMenuButton.disabled = deleteBlocked || !hasActiveFilters || matchedCount === 0;
+    refs.creationRecordDeleteFilteredMenuButton.textContent = hasActiveFilters && matchedCount > 0
+      ? `删除筛选结果 (${matchedCount})`
       : "删除筛选结果";
   }
   if (refs.creationRecordOpenFolderButton) {
@@ -13839,7 +14029,7 @@ function renderCreationRecordView() {
   refs.creationRecordRepairIncompleteButton?.classList.toggle("hidden", recordIncompleteItems.length === 0);
   refs.creationRecordRepairIncompleteMenuButton?.classList.toggle("hidden", recordIncompleteItems.length === 0);
   refs.creationRecordReuseButton?.classList.toggle("hidden", recordIncompleteItems.length > 0);
-  if (refs.creationRecordSelection) refs.creationRecordSelection.textContent = selectedSet?.productName || "尚未选择";
+  if (refs.creationRecordSelection) refs.creationRecordSelection.textContent = selectedRow?.productName || "尚未选择";
   creationListingController.syncRecordControls(selectedSet);
   if (state.creation.recordTemuExportBusy) {
     if (refs.creationRecordGenerateListingsButton) refs.creationRecordGenerateListingsButton.disabled = true;
@@ -13847,12 +14037,16 @@ function renderCreationRecordView() {
     if (refs.creationRecordRegenerateListingsButton) refs.creationRecordRegenerateListingsButton.disabled = true;
   }
 
-  renderCreationRecordSetList(filteredSets);
-  state.creation.recordSetId = selectedSet?.setId || "";
-  renderCreationRecordArchiveDetail(selectedSet);
-  if (!refs.creationRecordResultGrid) {
-    return;
+  renderCreationRecordSetList(entry, selectedRow);
+  const placeholder = detail ? detail.error || "正在加载套图详情…" : page ? "还没有套图记录。" : "";
+  const expanded = state.creation.recordDetailExpanded;
+  if (creationRecordRenderedDetail !== (selectedSet || placeholder) || creationRecordRenderedDetailExpanded !== expanded) {
+    renderCreationRecordArchiveDetail(selectedSet, placeholder);
+    creationRecordRenderedDetailExpanded = expanded;
   }
+  if (creationRecordRenderedDetail === (selectedSet || placeholder)) return;
+  creationRecordRenderedDetail = selectedSet || placeholder;
+  if (!refs.creationRecordResultGrid) return;
 
   refs.creationRecordResultGrid.innerHTML = "";
   refs.creationRecordResultGrid.classList.toggle("hidden", !selectedSet);
@@ -14764,6 +14958,7 @@ async function applyCreationReferenceAnalysisCategoryMatch(analysis, isCurrent =
   if (!isCurrent()) return { applied: false, cleared: false, template: null };
   const match =
     findCreationIndustryTemplateMatch(getCreationReferenceAnalysisCategoryText(analysis)) ||
+    findCreationIndustryTemplateMatch(analysis.categoryHint) ||
     findCreationIndustryTemplateProductNameMatch(getCreationReferenceAnalysisCategoryProductName(analysis));
   const template = match?.template || null;
   const previousValue = refs.creationIndustryTemplateInput?.value || "general";
@@ -14909,12 +15104,6 @@ async function buildCreationReferenceAnalysisFormData() {
     "reasoningEffort",
     getSelectedReasoningEffort(refs.creationReasoningEffortInput),
   );
-  const analysisFiles = await Promise.all(
-    state.creationReferenceFiles.map((item) => preparePromptAnalysisImageFile(item.file)),
-  );
-  analysisFiles.forEach((file) => {
-    formData.append("referenceImages", file);
-  });
   formData.set("platform", getCreationSelectedPlatform().value);
   formData.set("platformLabel", getCreationSelectedPlatform().label);
   const selectedIndustryTemplate = getCreationSelectedIndustryTemplate();
@@ -14934,6 +15123,8 @@ async function buildCreationReferenceAnalysisFormData() {
   formData.set("productDescription", refs.creationProductDescriptionInput?.value?.trim() || "");
   formData.set("referenceImageRoles", JSON.stringify(buildCreationReferenceRolePayload()));
   appendCurrentConfigToFormData(formData);
+  const analysisFiles = await Promise.all(state.creationReferenceFiles.map((item) => preparePromptAnalysisImageFile(item.file)));
+  for (const file of analysisFiles) formData.append("referenceImages", file);
   return formData;
 }
 
@@ -15037,6 +15228,7 @@ function renderCreationRolePicker() {
     }
 
     refs.creationRoleGrid.innerHTML = "";
+    const isRebuildOnly = isCreationZeroImageCountMode();
     compatibleImageTypes.slots.forEach((slot) => {
       const label = document.createElement("label");
       label.className = "creation-role-option";
@@ -15046,6 +15238,7 @@ function renderCreationRolePicker() {
       input.type = "checkbox";
       input.value = slot.role;
       input.checked = slot.enabled !== false;
+      input.disabled = isRebuildOnly;
       input.dataset.creationPlanSlotKey = slot.slotKey;
 
       const text = document.createElement("span");
@@ -15123,10 +15316,11 @@ function renderCreationCurrentSet() {
       const queueJobs = getCreationQueueJobs();
       text += ` · 第 ${queueJobs.indexOf(selectedQueueJob) + 1}/${queueJobs.length} 套`;
     }
+    if (currentSet.marketingPlan?.fallback === "template") text += " · 平台方案";
   }
   if (badge.textContent !== text) badge.textContent = text;
   badge.hidden = !text;
-  badge.title = text ? currentSet.productName || text : "";
+  badge.title = text ? currentSet.marketingPlan?.message || currentSet.productName || text : "";
 }
 
 function renderCreationQueueStrip() {
@@ -15197,6 +15391,7 @@ async function restoreCurrentCreationPlatformRecommendations() {
 }
 
 const creationPlanPreviewRequests = createCreationPlanPreviewRequestCoordinator();
+const pendingCreationPlanFingerprints = new Set();
 let creationMarketingProgressView = null;
 let creationMarketingHighlightTimer = null;
 let creationMarketingHighlightedCard = null;
@@ -15321,7 +15516,7 @@ function renderCreationPlatformPlan() {
       const entry = document.createElement("li");
       const heading = document.createElement("strong");
       const assignment = item.contentAssignment;
-      heading.textContent = `${item.slotIndex}. ${item.title}${item.evidenceRequirement?.code === "duplicate-task" ? "（画面重复，待调整）" : item.evidenceBlocked ? "（缺少依据，跳过）" : ""}`;
+      heading.textContent = `${item.slotIndex}. ${item.title}${isCreationItemPendingAdjustment(item) ? "（待调整）" : item.evidenceBlocked ? "（缺少依据，跳过）" : ""}`;
       const description = document.createElement("p");
       const evidence = (plan.productInsights?.confirmedFacts || []).filter((fact) => (assignment.factIds || []).includes(fact.id));
       description.textContent = assignment.kind === "manual" ? assignment.summary || "遵循本图已保存的画面约束。"
@@ -15345,6 +15540,7 @@ function renderCreationPlatformPlan() {
         evidenceBody.className = "creation-evidence-chain-body";
         [
           ["图片作用", marketing.goal || assignment.summary || item.title],
+          ...getCreationItemMarketingBriefRows(item),
           ["目标买家", buyers.join("、") || "未指定"],
           ["商品事实", evidence.map((fact) => fact.text).join("；") || "依据商品文字资料"],
           ["卖点", sellingPoints.join("；") || "未指定"],
@@ -15568,7 +15764,7 @@ function cloneCreationMarketingBatchFormData(source) {
 let creationMarketingBatchClock = null;
 
 function renderCreationMarketingBatchItems(container, items) {
-  items.forEach(({ kind = "pill", label, value = "", detail = "", tone = "", title = "" }, index) => {
+  items.forEach(({ kind = "pill", label, value = "", detail = "", tone = "", title = "", reason = "" }, index) => {
     let item = container.children[index];
     if (!item) {
       item = document.createElement("div");
@@ -15584,6 +15780,15 @@ function renderCreationMarketingBatchItems(container, items) {
       if (child.textContent !== text) child.textContent = text;
       child.hidden = !text;
     });
+    let reasonNode = item.children[3];
+    if (reason && !reasonNode) {
+      reasonNode = document.createElement("p");
+      item.append(reasonNode);
+    }
+    if (reasonNode) {
+      if (reasonNode.textContent !== reason) reasonNode.textContent = reason;
+      reasonNode.hidden = !reason;
+    }
   });
   while (container.children.length > items.length) container.lastElementChild.remove();
 }
@@ -15617,8 +15822,21 @@ function renderCreationMarketingBatchTiming() {
       const status = ["enqueued", "completed"].includes(scheme.status) ? "入队完成 · 总耗时" : scheme.status === "failed" ? "失败 · 总耗时" : scheme.status === "canceled" ? "已停止 · 耗时" : scheme.status === "paused" ? "已暂停 · 累计" : scheme.status === "retrying" ? "重试中 · 已用时" : "进行中 · 已用时";
       const duration = formatCreationMarketingBatchElapsed(scheme);
       const tone = ["enqueued", "completed"].includes(scheme.status) ? "success" : scheme.status === "failed" ? "danger" : ["paused", "retrying"].includes(scheme.status) ? "warning" : scheme.status === "canceled" ? "" : "info";
-      return { kind: "scheme", label: `方案 ${scheme.index}`, value: duration, detail: status.split(" · ")[0], tone, title: `方案 ${scheme.index} · ${status} ${duration}` };
+      const failure = scheme.status === "failed" ? String(scheme.error || "").trim().replace(/\s+/gu, " ") : "";
+      const reason = failure.length > 160 ? `${failure.slice(0, 159)}…` : failure;
+      return { kind: "scheme", label: `方案 ${scheme.index}`, value: duration, detail: status.split(" · ")[0], tone, reason,
+        title: `方案 ${scheme.index} · ${status} ${duration}${failure ? ` · ${failure}` : ""}` };
     }));
+}
+
+function applyCreationMarketingBatchImageCount({ currentTarget: input }) {
+  if (!isCreationAiMarketingEnabled() || !state.creation.marketingBatchEnabled || input.disabled) return;
+  const currentCount = getCreationSelectedImageCount();
+  const imageCount = normalizeCreationMarketingBatchImageCount(input.value, currentCount);
+  input.value = String(imageCount);
+  if (imageCount === currentCount) return;
+  refs.creationImageCountInput.value = String(imageCount);
+  resetCreationDraftPreview();
 }
 
 function renderCreationMarketingBatchConfig() {
@@ -15641,12 +15859,13 @@ function renderCreationMarketingBatchConfig() {
     refs.creationMarketingBatchToggle.setAttribute("aria-pressed", String(enabled));
     refs.creationMarketingBatchToggle.disabled = !visible || (enabled && (active || creationMarketingBatchStarting));
   }
+  const imageCount = (controllable ? batch?.requestedImageCount : null) ?? getCreationSelectedImageCount();
+  if (refs.creationMarketingBatchImageCountInput && String(imageCount) !== refs.creationMarketingBatchImageCountInput.value) refs.creationMarketingBatchImageCountInput.value = String(imageCount);
   const count = normalizeCreationMarketingBatchSchemeCount((controllable ? batch?.total : null) ?? refs.creationMarketingBatchCountInput?.value ?? 1);
   if (refs.creationMarketingBatchCountInput && String(count) !== refs.creationMarketingBatchCountInput.value) refs.creationMarketingBatchCountInput.value = String(count);
   const copiesPerScheme = normalizeCreationMarketingBatchCopies((controllable ? batch?.copiesPerScheme : null) ?? refs.creationMarketingBatchCopiesInput?.value ?? 1);
   if (refs.creationMarketingBatchCopiesInput && String(copiesPerScheme) !== refs.creationMarketingBatchCopiesInput.value) refs.creationMarketingBatchCopiesInput.value = String(copiesPerScheme);
   if (refs.creationMarketingBatchEstimate) {
-    const imageCount = controllable && Number.isInteger(batch?.requestedImageCount) ? batch.requestedImageCount : getCreationSelectedImageCount();
     renderCreationMarketingBatchItems(refs.creationMarketingBatchEstimate, [
       { kind: "estimate", label: "预计营销图片", value: `${imageCount * count * copiesPerScheme} 张`, detail: `${imageCount} × ${count} × ${copiesPerScheme}`, title: "每套图片张数 × 方案数量 × 每方案套数" },
       { kind: "estimate", label: "预计加入队列", value: `${count * copiesPerScheme} 套`, detail: `${count} 方案 × ${copiesPerScheme} 套` },
@@ -15670,20 +15889,23 @@ function renderCreationMarketingBatchConfig() {
   }
   if (refs.creationMarketingBatchDirectionInput) refs.creationMarketingBatchDirectionInput.disabled = !enabled || controllable || creationMarketingBatchStarting;
   if (refs.creationMarketingBatchCountInput) refs.creationMarketingBatchCountInput.disabled = !enabled || controllable || creationMarketingBatchStarting;
+  if (refs.creationMarketingBatchImageCountInput) refs.creationMarketingBatchImageCountInput.disabled = !enabled || controllable || creationMarketingBatchStarting;
   if (refs.creationMarketingBatchCopiesInput) refs.creationMarketingBatchCopiesInput.disabled = !enabled || controllable || creationMarketingBatchStarting;
   if (refs.creationMarketingBatchStatus) {
     if (!batch) {
-      renderCreationMarketingBatchItems(refs.creationMarketingBatchStatus, [{ kind: "note", label: "每套营销图片张数按上方“套图数量”计算；SKU 图和信息图重构按启用情况另计。" }]);
+      renderCreationMarketingBatchItems(refs.creationMarketingBatchStatus, [{ kind: "note", label: "每套图片数量决定本轮营销图型任务数；SKU 图和信息图重构按启用情况另计。" }]);
     } else {
       const failedCount = batch.schemes.filter((scheme) => scheme.status === "failed").length;
       const pendingCount = batch.schemes.filter((scheme) => ["queued", "paused"].includes(scheme.status)).length;
       const canceledCount = batch.schemes.filter((scheme) => scheme.status === "canceled").length;
       const activeCount = (batch.activeIndexes || []).filter((index) => ["planning", "enqueuing", "retrying"].includes(batch.schemes[index]?.status)).length;
       const status = batch.status === "completed" && failedCount ? "已结束（有失败）" : creationMarketingBatchStatusLabel(batch.status);
+      const firstError = batch.schemes[0]?.error;
+      const sharedError = failedCount === batch.total && firstError && firstError.length <= 120 && batch.schemes.every((scheme) => scheme.error === firstError) ? firstError : "";
       const items = [
         { kind: "summary", label: status, value: `已处理 ${batch.completedCount + failedCount}/${batch.total}`, tone: batch.status === "completed" ? failedCount ? "warning" : "success" : paused || batch.status === "pausing" ? "warning" : batch.status === "canceled" ? "" : "info" },
         { label: "成功", value: batch.completedCount, tone: batch.completedCount ? "success" : "" },
-        { label: "失败", value: failedCount, tone: failedCount ? "danger" : "" },
+        { label: "失败", value: failedCount, tone: failedCount ? "danger" : "", title: sharedError },
         { label: "进行中", value: `${activeCount}/${CREATION_MARKETING_BATCH_CONCURRENCY}`, tone: activeCount ? "info" : "" },
         { label: "待处理", value: pendingCount },
         { label: "已入队", value: `${batch.enqueuedCount}/${batch.targetQueueCount}`, title: `已入队 ${batch.enqueuedCount}/${batch.targetQueueCount} 套` },
@@ -15748,7 +15970,9 @@ function buildCreationPlanPreviewFormData() {
     selectedRoles,
     roleSelectionManuallyEdited: state.creationRoleSelectionManuallyEdited,
   });
-  if (roleSubmission.imageCount === null) formData.delete("imageCount");
+  if (isCreationInfographicRebuildRequired() || roleSubmission.imageCount === 0) {
+    formData.set("imageCount", String(getCreationSelectedImageCount()));
+  } else if (roleSubmission.imageCount === null) formData.delete("imageCount");
   else formData.set("imageCount", String(roleSubmission.imageCount));
   if (roleSubmission.selectedRoles === null) formData.delete("selectedRoles");
   else formData.set("selectedRoles", JSON.stringify(roleSubmission.selectedRoles));
@@ -15790,7 +16014,7 @@ function getArticleIllustrationPlanSnapshot() {
   });
 }
 
-function buildCreationFormData({ sourceFormData = null, effectivePlanOverride = null } = {}) {
+function buildCreationFormData({ sourceFormData = null, effectivePlanOverride = null, includeReferenceFiles = true, requestOptions = null } = {}) {
   const formData = sourceFormData ? cloneCreationMarketingBatchFormData(sourceFormData) : buildCreationPlanPreviewFormData();
   const effectivePlan = effectivePlanOverride || getFrozenCreationEffectivePlan();
   if (effectivePlan) {
@@ -15803,7 +16027,6 @@ function buildCreationFormData({ sourceFormData = null, effectivePlanOverride = 
     }
   }
 
-  formData.set("format", normalizeOutputFormat(refs.creationOutputFormatInput.value || state.config?.defaults?.format || "png"));
   if (!effectivePlan) {
     formData.set("ratio", refs.creationRatioInput.value || DEFAULT_UI_RATIO);
     formData.set(
@@ -15811,15 +16034,20 @@ function buildCreationFormData({ sourceFormData = null, effectivePlanOverride = 
       normalizeSizeForSelectedRoute(refs.creationRatioInput.value || DEFAULT_UI_RATIO, refs.creationSizeInput.value),
     );
   }
-  formData.set("reasoningEffort", getSelectedReasoningEffort(refs.creationReasoningEffortInput));
-  formData.set("quality", getSelectedImageQuality(refs.creationQualityInput));
+  if (requestOptions) {
+    for (const [key, value] of requestOptions) formData.set(key, value);
+  } else {
+    formData.set("format", normalizeOutputFormat(refs.creationOutputFormatInput.value || state.config?.defaults?.format || "png"));
+    formData.set("reasoningEffort", getSelectedReasoningEffort(refs.creationReasoningEffortInput));
+    formData.set("quality", getSelectedImageQuality(refs.creationQualityInput));
+    if (!sourceFormData) appendCurrentConfigToFormData(formData);
+  }
   formData.set("clientSessionId", state.clientSessionId);
-  if (!sourceFormData) {
+  if (!sourceFormData && includeReferenceFiles) {
     state.creationReferenceFiles.forEach((item) => {
       const file = getCreationReferenceGenerationFile(item);
       if (file) formData.append("referenceImages", file);
     });
-    appendCurrentConfigToFormData(formData);
   }
 
   return formData;
@@ -16312,11 +16540,16 @@ async function handleCreationStreamEvent(eventName, payload = {}, context = {}) 
 }
 
 async function runCreationStream(response, context = {}) {
+  let sliceStartedAt = performance.now();
   try {
     return await consumeSseUntilTerminal({
       stream: response.body,
       consumeSse,
       onEvent: async (eventName, payload) => {
+        if (performance.now() - sliceStartedAt >= 16) {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          sliceStartedAt = performance.now();
+        }
         await handleCreationStreamEvent(eventName, payload, context);
         await context.onEventHandled?.(eventName, payload);
       },
@@ -16339,18 +16572,22 @@ async function runCreationQueuedRepairRequest(queueJob, { itemId = "", scope = "
   if (response.status === 404) throw new Error("当前部署不支持套图补图。");
   if (!response.ok || !response.body) throw new Error("套图补图请求失败");
   await runCreationStream(response, { queueJob });
-  await loadCreationSets();
 }
 
 async function runCreationRepairRequest({ itemId = "", scope = "incomplete", set = getCreationRepairTargetSet(), streamContext = null, autoRepair = false } = {}) {
   const currentSet = set ? normalizeCreationSetForView(set) : getCreationRepairTargetSet(), queueJob = getCreationQueueJobForSet(currentSet);
   if (!streamContext && queueJob?.formData && typeof queueJob.formData.entries === "function") { await runCreationQueuedRepairRequest(queueJob, { itemId, scope, set: currentSet, autoRepair }); return; }
-  if (shouldUseCreationRepairDraftFiles(currentSet)) await ensureCreationReferenceGenerationFilesReady();
-  const response = await fetch("/api/creation/repair", { method: "POST", body: buildCreationRepairFormData({ itemId, scope, set: currentSet, autoRepair }) });
+  const body = buildCreationRepairFormData({ itemId, scope, set: currentSet, autoRepair });
+  if (shouldUseCreationRepairDraftFiles(currentSet)) {
+    const referenceFiles = await ensureCreationReferenceGenerationFilesReady();
+    body.delete("referenceImages");
+    for (const file of referenceFiles) body.append("referenceImages", file);
+  }
+  const response = await fetch("/api/creation/repair", { method: "POST", body });
   if (response.status === 404) throw new Error("当前部署不支持套图补图。");
   if (!response.ok || !response.body) throw new Error("套图补图请求失败");
   await runCreationStream(response, streamContext || {});
-  await loadCreationSets();
+  return refreshSavedCreationSet(currentSet);
 }
 async function runCreationAutoRepairIfNeeded(set = getCreationCurrentSet()) {
   const currentSet = set ? normalizeCreationSetForView(set) : getCreationCurrentSet(); if (!shouldAutoRepairCreationSet({ set: currentSet, generationScope: state.creation.generationScope, autoRepairAttemptCount: state.creation.autoRepairAttemptCount, canRepair: canRepairCreationSet(currentSet) })) return false;
@@ -16383,70 +16620,25 @@ async function runCreationQueuedAutoRepairIfNeeded(queueJob) {
   });
   if (response.status === 404) throw new Error("当前部署不支持套图补图。");
   if (!response.ok || !response.body) throw new Error("套图补图请求失败");
-  await runCreationStream(response, { queueJob, onEventHandled: () => scheduleCreationGenerationQueue() });
+  await runCreationStream(response, { queueJob });
   return true;
 }
 
-async function loadCreationSets() {
-  state.assetLoading.creation = true;
-  state.assetLoadErrors.creation = "";
+async function refreshSavedCreationSet(currentSet = getCreationCurrentSet()) {
+  if (!currentSet?.setId || isCreationDraftSet(currentSet)) return;
+  await refreshCreationRecordSets();
+  const row = getCreationRecordPage()?.sets.find((entry) => entry.setId === currentSet.setId);
+  const result = creationRecordBrowser.loadDetail(row || currentSet, { force: true });
+  await result.pending;
+  if (!result.error && result.set && state.creation.currentSet?.setId === currentSet.setId) {
+    const updated = normalizeCreationSetForView(mergeCreationSetPreviews(result.set, state.creation.currentSet));
+    state.creation.currentSet = updated;
+    state.creation.sets = [updated, ...state.creation.sets.filter((set) => set.setId !== updated.setId)];
+    syncActiveCreationQueueSet(updated);
+  }
   renderCreationRecordView();
-  let response;
-  try {
-    response = await fetch("/api/creation/sets", { cache: "no-store" });
-  } catch (error) {
-    state.assetLoading.creation = false;
-    state.assetLoadErrors.creation = error instanceof Error ? error.message : String(error);
-    renderCreationRecordView();
-    throw error;
-  }
-  if (response.status === 404) {
-    state.assetLoading.creation = false;
-    state.creation.sets = [];
-    state.creation.recordCheckedSetIds = [];
-    state.creation.recordSetId = "";
-    renderCreationView();
-    renderCreationRecordView();
-    return;
-  }
-
-  if (!response.ok) {
-    state.assetLoading.creation = false;
-    state.assetLoadErrors.creation = "读取套图记录失败";
-    renderCreationRecordView();
-    throw new Error("读取套图记录失败");
-  }
-
-  const payload = await response.json();
-  const currentSet = state.creation.currentSet;
-  const previousSetsById = new Map(
-    [...state.creation.sets, currentSet]
-      .filter((set) => set?.setId)
-      .map((set) => [String(set.setId), set]),
-  );
-  const nextSets = Array.isArray(payload)
-    ? payload
-        .map((set) => mergeCreationSetPreviews(set, previousSetsById.get(String(set?.setId || "")) || null))
-        .map(normalizeCreationSetForView)
-        .filter(Boolean)
-    : [];
-  const currentSetId = currentSet?.setId || "";
-  state.creation.sets = nextSets;
-  const nextSetIds = new Set(nextSets.map((set) => set.setId));
-  state.creation.recordCheckedSetIds = state.creation.recordCheckedSetIds.filter((setId) => nextSetIds.has(setId));
-  state.assetLoading.creation = false;
-  state.assetLoadErrors.creation = "";
-  if (currentSetId) {
-    const matchedCurrentSet = nextSets.find((set) => set.setId === currentSetId);
-    if (matchedCurrentSet) {
-      state.creation.currentSet = normalizeCreationSetForView(matchedCurrentSet);
-    }
-  }
-  if (state.creation.recordSetId && !nextSets.some((set) => set.setId === state.creation.recordSetId)) {
-    state.creation.recordSetId = "";
-  }
   renderCreationView();
-  renderCreationRecordView();
+  return result.error ? null : result.set;
 }
 
 function hasCreationPlanPreviewInput() {
@@ -16485,13 +16677,14 @@ async function previewCreationPlan({ requestFormData = null, throwOnError = fals
     if (aiMarketing && (!requestFormData || !previewFormData.get("variationSeed"))) {
       previewFormData.set("variationSeed", globalThis.crypto?.randomUUID?.() || `marketing-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     }
-    if (isCreationAiMarketingEnabled() && !requestFormData) {
-      await ensureCreationReferenceGenerationFilesReady();
-      state.creationReferenceFiles.forEach((item) => {
-        const file = getCreationReferenceGenerationFile(item);
-        if (file) previewFormData.append("referenceImages", file);
-      });
+    const referenceImageNames = state.creationReferenceFiles.map((item) => item.file?.name || "").filter(Boolean);
+    if (!requestFormData) {
       appendCurrentConfigToFormData(previewFormData);
+      if (isCreationAiMarketingEnabled()) {
+        const referenceFiles = await ensureCreationReferenceGenerationFilesReady();
+        if (!creationPlanPreviewRequests.isCurrent(request.revision)) return;
+        for (const file of referenceFiles) previewFormData.append("referenceImages", file);
+      }
     }
     const response = await fetch("/api/creation/plan", {
       method: "POST",
@@ -16554,7 +16747,7 @@ async function previewCreationPlan({ requestFormData = null, throwOnError = fals
       industryTemplateLabel: plan.industryTemplateLabel || getCreationSelectedIndustryTemplate().label,
       industryTemplatePath: plan.industryTemplatePath || getCreationSelectedIndustryTemplate().categoryPath,
       selectedRoles: plan.selectedRoles || getCreationSelectedRoles(),
-      referenceImageNames: state.creationReferenceFiles.map((item) => item.file?.name || "").filter(Boolean),
+      referenceImageNames,
       referenceImageRoles: plan.referenceImageRoles || buildCreationReferenceRolePayload(),
       skuSubjects: plan.skuSubjects || buildCreationSkuSubjectPayload(),
       skuBundleCount: normalizeCreationSkuBundleCountForPayload(plan.skuBundleCount || "1"),
@@ -16572,14 +16765,14 @@ async function previewCreationPlan({ requestFormData = null, throwOnError = fals
       const progress = state.creation.marketingPreviewProgress;
       const validation = plan.marketingPlan?.validation;
       const partial = validation && (validation.removedItems.length || validation.missingCount || validation.pendingCount);
-      state.creation.marketingPreviewProgress = { ...updateCreationMarketingProgress(progress, { stage: partial ? "partial" : "complete", ...summarizeCreationMarketingProgress(plan), total: validation?.requestedCount || planImageCount, message: partial ? `可生成 ${planImageCount} 张，不可用项已在图片框中标为缺失。` : "营销提示词已通过校验，可查看逐图预览。" }), setId: nextDraftSet.setId };
+      state.creation.marketingPreviewProgress = { ...updateCreationMarketingProgress(progress, { stage: partial ? "partial" : "complete", ...summarizeCreationMarketingProgress(plan), total: validation?.requestedCount || planImageCount, message: partial ? `可生成 ${planImageCount} 张，请查看各图的缺失或待调整原因。` : "营销提示词已通过校验，可查看逐图预览。" }), setId: nextDraftSet.setId };
     }
     if (!state.creation.generating) {
       state.creation.currentSet = nextDraftSet;
     }
     const skippedCount = items.filter((item) => item.evidenceBlocked).length;
-    const pendingCount = items.filter((item) => item.evidenceRequirement?.code === "duplicate-task").length;
-    setCreationFeedback(`已生成套图计划：可生成 ${items.length - skippedCount} 张${pendingCount ? `，画面重复待调整 ${pendingCount} 张` : ""}${skippedCount > pendingCount ? `，缺少依据跳过 ${skippedCount - pendingCount} 张` : ""}。`, "success");
+    const pendingCount = items.filter(isCreationItemPendingAdjustment).length;
+    setCreationFeedback(`已生成套图计划：可生成 ${items.length - skippedCount} 张${pendingCount ? `，待调整 ${pendingCount} 张` : ""}${skippedCount > pendingCount ? `，缺少依据跳过 ${skippedCount - pendingCount} 张` : ""}。`, "success");
     return { plan, draftSet: nextDraftSet };
   } catch (error) {
     if (error?.name === "AbortError" || !creationPlanPreviewRequests.isCurrent(request.revision)) {
@@ -16632,12 +16825,18 @@ async function startCreationLogoBatchGeneration() {
   renderCreationView();
 
   try {
-    await ensureCreationLogoBatchGenerationFilesReady();
     const logoBatchFormData = buildCreationLogoBatchFormData();
     const createdAt = nowIso();
     const logoPayload = getCreationLogoPayload();
     const sourceNames = state.creationLogoBatchFiles.map((item) => item.file?.name || "").filter(Boolean);
     const items = buildCreationLogoBatchPreviewItems("queued");
+    const [sourceFiles, logoFile] = await Promise.all([
+      Promise.all(state.creationLogoBatchFiles.map(getGenerationReferenceFileForRequest)),
+      getGenerationReferenceFileForRequest(state.creationLogo),
+    ]);
+    logoBatchFormData.delete("sourceImages");
+    for (const file of sourceFiles) logoBatchFormData.append("sourceImages", file);
+    logoBatchFormData.set("logoImage", logoFile);
     state.creation.currentSet = normalizeCreationSetForView({
       setId: `creation-local-${Date.now()}`,
       productName: logoBatchFormData.get("title") || "上传图加 Logo",
@@ -16669,7 +16868,7 @@ async function startCreationLogoBatchGeneration() {
     }
 
     await runCreationStream(response);
-    await loadCreationSets();
+    await refreshSavedCreationSet();
   } catch (error) {
     const message = compactErrorMessage(error instanceof Error ? error.message : String(error), "上传图加 Logo 请求失败");
     setCreationFeedback(message, "error");
@@ -16697,24 +16896,43 @@ function enqueueCreationGeneration({ formData, set }) {
   return job;
 }
 
-async function buildCreationMarketingBatchRequestFormData() {
+async function buildCreationMarketingBatchRequestFormData(requestedImageCount = null) {
   const direction = String(refs.creationMarketingBatchDirectionInput?.value || "").trim();
-  await ensureCreationReferenceGenerationFilesReady();
+  const imageCount = normalizeCreationMarketingBatchImageCount(requestedImageCount ?? getCreationSelectedImageCount());
   const formData = buildCreationPlanPreviewFormData();
   if (direction) formData.set("marketingSupplement", direction);
-  state.creationReferenceFiles.forEach((item) => {
-    const file = getCreationReferenceGenerationFile(item);
-    if (file) formData.append("referenceImages", file);
-  });
   appendCurrentConfigToFormData(formData);
   formData.set("format", normalizeOutputFormat(refs.creationOutputFormatInput.value || state.config?.defaults?.format || "png"));
   formData.set("quality", getSelectedImageQuality(refs.creationQualityInput));
   formData.set("clientSessionId", state.clientSessionId);
   formData.set("listingAgentEnabled", String(Boolean(refs.creationListingAgentEnabledInput?.checked)));
+  formData.set("imageCount", String(imageCount));
+  let platformSetOverrides = {};
+  try {
+    const parsed = JSON.parse(String(formData.get("platformSetOverrides") || "{}"));
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) platformSetOverrides = parsed;
+  } catch {
+    platformSetOverrides = {};
+  }
+  platformSetOverrides.imageCount = imageCount;
+  formData.set("platformSetOverrides", JSON.stringify(platformSetOverrides));
+  let selectedRoles = [];
+  try {
+    const parsed = JSON.parse(String(formData.get("selectedRoles") || "[]"));
+    if (Array.isArray(parsed)) selectedRoles = parsed;
+  } catch {
+    selectedRoles = [];
+  }
+  if (selectedRoles.length !== imageCount) formData.set("selectedRoles", "[]");
+  const referenceFiles = await ensureCreationReferenceGenerationFilesReady();
+  for (const file of referenceFiles) formData.append("referenceImages", file);
   return formData;
 }
 
-async function requestCreationMarketingBatchPlan(formData, scheme, batch, signal) {
+async function requestCreationMarketingBatchPlan(formData, scheme, batch, signal, copyIndex) {
+  formData.set("marketingBatchId", batch.batchId);
+  formData.set("marketingBatchSize", String(batch.targetQueueCount));
+  formData.set("marketingBatchPosition", String((scheme.index - 1) * batch.copiesPerScheme + copyIndex + 1));
   scheme.marketingProgress = updateCreationMarketingProgress(null, {
     stage: "preparing", total: Number(formData.get("imageCount")), productName: formData.get("productName"),
   });
@@ -16728,7 +16946,7 @@ async function requestCreationMarketingBatchPlan(formData, scheme, batch, signal
         if (batch.status === "canceled") return;
         if (eventName === "marketing_progress") {
           scheme.marketingProgress = updateCreationMarketingProgress(scheme.marketingProgress, data);
-          renderCreationView();
+          renderCreationMarketingBatchTiming();
         }
         if (eventName === "error") throw new Error(data.message || "套图计划生成失败");
         if (eventName === "complete") payload = data;
@@ -16744,9 +16962,18 @@ async function requestCreationMarketingBatchPlan(formData, scheme, batch, signal
     throw new Error("未收到可提交的营销方案。");
   }
   const plan = deepFreezeCreationPlanValue(payload.plan);
+  const requestedImageCount = normalizeCreationMarketingBatchImageCount(formData.get("imageCount"), getCreationSelectedImageCount());
+  if (requestedImageCount > 0 && plan.promptPlanningMode !== "ai-batch") {
+    throw new Error("批量规划返回了平台方案，请重新生成 AI 营销方案。");
+  }
+  const actualImageCount = Number(plan.carouselImageCount ?? plan.imageCount ?? plan.items.filter((item) => item?.itemKind !== "sku" && item?.itemKind !== "infographic-rebuild").length);
   const validation = plan.marketingPlan?.validation;
+  if (requestedImageCount > 0 && actualImageCount === 0) {
+    throw new Error("未收到可生成的轮播图位。");
+  }
+  const partial = requestedImageCount > 0 && actualImageCount < requestedImageCount;
   scheme.marketingProgress = updateCreationMarketingProgress(scheme.marketingProgress, {
-    stage: validation && (validation.removedItems?.length || validation.missingCount) ? "partial" : "complete",
+    stage: partial || validation?.removedItems?.length || validation?.missingCount ? "partial" : "complete",
     ...summarizeCreationMarketingProgress(plan),
   });
   return { plan, marketingProgress: structuredClone(scheme.marketingProgress) };
@@ -16766,10 +16993,11 @@ async function runCreationMarketingBatchGeneration({ resume = false } = {}) {
   let batch = null;
   try {
     renderCreationView();
-    const count = normalizeCreationMarketingBatchSchemeCount(refs.creationMarketingBatchCountInput?.value || 1);
-    const copiesPerScheme = normalizeCreationMarketingBatchCopies(refs.creationMarketingBatchCopiesInput?.value || 1);
     if (!resume) {
-      creationMarketingBatchSourceFormData = await buildCreationMarketingBatchRequestFormData();
+      const imageCount = getCreationSelectedImageCount();
+      const count = normalizeCreationMarketingBatchSchemeCount(refs.creationMarketingBatchCountInput?.value || 1);
+      const copiesPerScheme = normalizeCreationMarketingBatchCopies(refs.creationMarketingBatchCopiesInput?.value || 1);
+      creationMarketingBatchSourceFormData = await buildCreationMarketingBatchRequestFormData(imageCount);
       const productName = String(creationMarketingBatchSourceFormData.get("productName") || "").trim();
       const productDescription = String(creationMarketingBatchSourceFormData.get("productDescription") || "").trim();
       if (!productName && !productDescription) throw new Error("请至少填写商品名称或商品描述。");
@@ -16777,11 +17005,12 @@ async function runCreationMarketingBatchGeneration({ resume = false } = {}) {
       state.creation.marketingBatch = createCreationMarketingBatchState({
         count,
         copiesPerScheme,
+        requestedImageCount: imageCount,
       });
-      state.creation.marketingBatch.requestedImageCount = Number(creationMarketingBatchSourceFormData.get("imageCount"));
     }
     batch = state.creation.marketingBatch;
-    if (!batch || !creationMarketingBatchSourceFormData) return;
+    const batchSourceFormData = creationMarketingBatchSourceFormData;
+    if (!batch || !batchSourceFormData) return;
     if (resume) {
       for (const scheme of batch.schemes.filter((entry) => entry.status === "paused")) {
         scheme.retryCount = 0;
@@ -16796,13 +17025,13 @@ async function runCreationMarketingBatchGeneration({ resume = false } = {}) {
     await runCreationMarketingBatch({
       state: batch,
       onUpdate: () => renderCreationView(),
-      generatePlan: async ({ scheme, variationSeed }) => {
-        const formData = cloneCreationMarketingBatchFormData(creationMarketingBatchSourceFormData);
+      generatePlan: async ({ scheme, variationSeed, copyIndex }) => {
+        const formData = cloneCreationMarketingBatchFormData(batchSourceFormData);
         formData.set("variationSeed", variationSeed);
-        return requestCreationMarketingBatchPlan(formData, scheme, batch, requestController.signal);
+        return requestCreationMarketingBatchPlan(formData, scheme, batch, requestController.signal, copyIndex);
       },
       enqueuePlan: async ({ planResult, scheme, copyIndex, copyNumber, variationSeed, state: batchState }) => {
-        const sourceFormData = cloneCreationMarketingBatchFormData(creationMarketingBatchSourceFormData);
+        const sourceFormData = cloneCreationMarketingBatchFormData(batchSourceFormData);
         sourceFormData.set("variationSeed", variationSeed);
         const generationFormData = sourceFormData;
         generationFormData.set("effectivePlan", JSON.stringify(planResult.plan));
@@ -16875,11 +17104,13 @@ function getCreationQueueContext() {
     creationState: state.creation,
     compactErrorMessage,
     getMaxParallelTasks: getCreationMaxParallelTaskCount,
-    loadCreationSets,
     normalizeSet: normalizeCreationSetForView,
     nowIso,
     onFinished: (job) => {
       releaseCreationLoadingSources({ queueId: job?.id, setId: job?.set?.setId });
+      if (state.activeView === "creation-record" && !isCreationMarketingBatchRunning()) {
+        queueMicrotask(refreshCreationRecordSets);
+      }
     },
     render: renderCreationView,
     runAutoRepairIfNeeded: runCreationQueuedAutoRepairIfNeeded,
@@ -16899,11 +17130,6 @@ async function startCreationGeneration(event) {
     await startCreationLogoBatchGeneration();
     return;
   }
-  await waitForPendingCreationPlanPreview();
-  if (state.creation.planning) {
-    return;
-  }
-
   clearError();
   setCreationFeedback("");
 
@@ -16916,38 +17142,49 @@ async function startCreationGeneration(event) {
     return;
   }
 
-  if (isCreationAiMarketingEnabled() && (state.creation.planDirty || !getFrozenCreationEffectivePlan())) {
-    const message = "AI 整套营销提示词已变更，请先点击“生成套图方案”确认逐图作用和证据链。";
-    setCreationFeedback(message, "error");
-    showError(message);
-    renderCreationView();
-    return;
-  }
-
-  if (!isCreationAiMarketingEnabled() && (state.creation.planDirty || !getFrozenCreationEffectivePlan())) {
-    await requestCreationPlanPreview();
-    const refreshedEffectivePlan = getFrozenCreationEffectivePlan();
-    if (state.creation.planDirty || !refreshedEffectivePlan || refreshedEffectivePlan.canGenerate === false) {
-      return;
-    }
-  }
-
+  const draftRevision = state.creation.draftRevision;
+  const requestOptions = appendCurrentConfigToFormData(new FormData());
+  requestOptions.set("format", normalizeOutputFormat(refs.creationOutputFormatInput.value || state.config?.defaults?.format || "png"));
+  requestOptions.set("quality", getSelectedImageQuality(refs.creationQualityInput));
+  requestOptions.set("reasoningEffort", getSelectedReasoningEffort(refs.creationReasoningEffortInput));
+  let planFingerprint = "";
   try {
-    await ensureCreationReferenceGenerationFilesReady();
+    const checkDraft = () => {
+      if (draftRevision !== state.creation.draftRevision) throw new Error("商品资料已更新，请按当前资料重新提交。");
+    };
+    await waitForPendingCreationPlanPreview();
+    checkDraft();
+    if (state.creation.planning) return;
+    if (state.creation.planDirty || !getFrozenCreationEffectivePlan()) {
+      if (isCreationAiMarketingEnabled()) throw new Error("AI 整套营销提示词已变更，请先点击“生成套图方案”确认逐图作用和证据链。");
+      await requestCreationPlanPreview();
+      checkDraft();
+      const refreshedEffectivePlan = getFrozenCreationEffectivePlan();
+      if (state.creation.planDirty || !refreshedEffectivePlan || refreshedEffectivePlan.canGenerate === false) return;
+    }
     const previousFingerprint = getFrozenCreationEffectivePlan()?.marketingPlan?.inputFingerprint;
-    if (isCreationAiMarketingEnabled() && previousFingerprint && state.creation.queue.some((job) => job.set?.marketingPlan?.inputFingerprint === previousFingerprint)) {
+    if (isCreationAiMarketingEnabled() && previousFingerprint && (
+      pendingCreationPlanFingerprints.has(previousFingerprint) || state.creation.queue.some((job) => job.set?.marketingPlan?.inputFingerprint === previousFingerprint)
+    )) {
       await previewCreationPlan({ throwOnError: true });
+      checkDraft();
       if (state.creation.planDirty || !getFrozenCreationEffectivePlan()) return;
     }
-    const generationFormData = buildCreationFormData();
+    const generationFormData = buildCreationFormData({ includeReferenceFiles: false, requestOptions });
     const createdAt = nowIso();
     const queuedSet = buildCreationQueuedSet({ productName, productDescription, sellingPoints: [], createdAt });
+    planFingerprint = queuedSet.marketingPlan?.inputFingerprint || queuedSet.effectivePlan?.marketingPlan?.inputFingerprint || "";
+    if (planFingerprint) pendingCreationPlanFingerprints.add(planFingerprint);
+    const referenceFiles = await ensureCreationReferenceGenerationFilesReady();
+    for (const file of referenceFiles) generationFormData.append("referenceImages", file);
     return enqueueCreationGeneration({ formData: generationFormData, set: queuedSet });
   } catch (error) {
     const message = compactErrorMessage(error instanceof Error ? error.message : String(error), "套图生成请求失败");
     setCreationFeedback(message, "error");
     showError(message);
     renderCreationView();
+  } finally {
+    if (planFingerprint) pendingCreationPlanFingerprints.delete(planFingerprint);
   }
 }
 
@@ -17001,7 +17238,7 @@ async function repairCreationItems({ itemId = "", scope = "incomplete" } = {}) {
     await runCreationRepairRequest({ itemId, scope, set: currentSet });
   } catch (error) {
     try {
-      await loadCreationSets();
+      await refreshSavedCreationSet();
     } catch (refreshError) {
       console.warn("无法在补图连接中断后刷新套图记录", refreshError);
     }
@@ -18848,7 +19085,7 @@ function buildStyleTransferPrompt() {
 
 function createJob() {
   const ratioOption = getRatioOption(refs.ratioInput.value || DEFAULT_UI_RATIO);
-  const referenceFiles = state.referenceFiles.map(getGenerationReferenceFile);
+  const referenceFiles = state.referenceFiles.map(getGenerationReferenceFileForRequest);
   const referenceImageNames = state.referenceFiles.map((item) => item.file.name);
   const sizeSetting = getSelectedGenerationSize();
   const size = resolveGenerationSizeForSelectedRoute(ratioOption, sizeSetting);
@@ -18946,7 +19183,7 @@ function getReferenceAnalysisSelectedLanguage() {
 
 function createReferenceAnalysisJob() {
   const ratioOption = getRatioOption(refs.referenceAnalysisRatioInput.value || DEFAULT_UI_RATIO);
-  const referenceFiles = state.referenceAnalysis.files.map(getReferenceAnalysisGenerationFile).filter(Boolean);
+  const referenceFiles = state.referenceAnalysis.files.map(getGenerationReferenceFileForRequest).filter(Boolean);
   const referenceImageNames = state.referenceAnalysis.files.map((item) => item.file.name).filter(Boolean);
   const sizeSetting = getSelectedReferenceAnalysisGenerationSize();
   const size = resolveGenerationSizeForSelectedRoute(ratioOption, sizeSetting);
@@ -19358,21 +19595,29 @@ function applyGenerationTaskSnapshots(tasks, { render = true } = {}) {
   scheduleGenerationTaskPolling();
 }
 
-async function loadGenerationTasks({ render = true } = {}) {
-  const response = await fetch("/api/generation/tasks", {
-    headers: {
-      "x-client-session-id": state.clientSessionId,
-    },
+let generationTasksRequest;
+function loadGenerationTasks({ render = true } = {}) {
+  if (!generationTasksRequest) generationTasksRequest = (async () => {
+    const response = await fetch("/api/generation/tasks", {
+      headers: { "x-client-session-id": state.clientSessionId },
+    });
+    if (response.status === 404) {
+      workbenchTaskSyncFailed = true;
+      return;
+    }
+    if (!response.ok) throw new Error("读取生成任务失败");
+    const tasks = await response.json();
+    if (!Array.isArray(tasks)) throw new Error("生成任务响应异常");
+    workbenchTaskSyncFailed = false;
+    applyGenerationTaskSnapshots(tasks, { render });
+  })().catch((error) => {
+    workbenchTaskSyncFailed = true;
+    throw error;
+  }).finally(() => {
+    generationTasksRequest = null;
+    scheduleWorkbenchTasksRender();
   });
-  if (response.status === 404) {
-    applyGenerationTaskSnapshots([], { render });
-    return;
-  }
-  if (!response.ok) {
-    throw new Error("读取生成任务失败");
-  }
-
-  applyGenerationTaskSnapshots(await response.json(), { render });
+  return generationTasksRequest;
 }
 
 function hasRunningGenerationTasks() {
@@ -19810,9 +20055,9 @@ function invalidatePromptAgentAnalysisRequest() {
 
 async function buildPromptAgentFormData() {
   const formData = new FormData();
-  formData.set("image", await preparePromptAnalysisImageFile(state.promptAgent.file));
   formData.set("reasoningEffort", getSelectedReasoningEffort());
   appendCurrentConfigToFormData(formData);
+  formData.set("image", await preparePromptAnalysisImageFile(state.promptAgent.file));
   return formData;
 }
 
@@ -19826,13 +20071,13 @@ async function buildReferenceAnalysisFormData() {
     "reasoningEffort",
     getSelectedReasoningEffort(),
   );
+  appendCurrentConfigToFormData(formData);
   const analysisFiles = await Promise.all(
     state.referenceAnalysis.files.map((item) => preparePromptAnalysisImageFile(item.file)),
   );
   analysisFiles.forEach((file) => {
     formData.append("image", file);
   });
-  appendCurrentConfigToFormData(formData);
   return formData;
 }
 
@@ -20001,12 +20246,14 @@ async function startReferenceAnalysisGeneration() {
     return;
   }
 
-  await ensureReferenceAnalysisGenerationFilesReady();
-  const job = createReferenceAnalysisJob();
+  const job = applyQueuedJobConfigSnapshot(createReferenceAnalysisJob());
+  const previousPreviewKey = state.referenceAnalysis.previewKey;
+  const globalPreviewKey = state.selectedPreviewKey;
+  job.referenceFiles = await Promise.all(job.referenceFiles);
   registerReferenceAnalysisGenerationKey(makeJobPreviewKey(job.id));
   state.jobs.unshift(job);
-  state.referenceAnalysis.previewKey = makeJobPreviewKey(job.id);
-  state.selectedPreviewKey = makeJobPreviewKey(job.id);
+  if (state.referenceAnalysis.previewKey === previousPreviewKey) state.referenceAnalysis.previewKey = makeJobPreviewKey(job.id);
+  if (state.selectedPreviewKey === globalPreviewKey && state.activeView === "reference-analysis") state.selectedPreviewKey = makeJobPreviewKey(job.id);
   recordJobQueued(job);
   setReferenceAnalysisFeedback("已提交融图分析生成任务。", "success");
   renderAll();
@@ -20024,7 +20271,7 @@ async function copyReferenceAnalysisSelectedPrompt() {
   setReferenceAnalysisFeedback("已复制融图分析提示词。", "success");
 }
 
-function mapPromptAgentPrompt(itemId) {
+async function mapPromptAgentPrompt(itemId) {
   const item = getPromptAgentItem(itemId);
   const promptText = getPromptAgentReusableText(item);
   if (!promptText) {
@@ -20032,11 +20279,11 @@ function mapPromptAgentPrompt(itemId) {
     return;
   }
 
-  refs.promptInput.value = promptText;
-  updatePromptCounter();
+  setPromptDraftText(promptText);
   setPromptAgentFeedback("已映射到 Studio 提示词。", "success");
   setPromptAgentOpen(false, { restoreFocus: false });
-  refs.promptInput.focus();
+  if (state.activeView !== "studio") await setActiveView("studio");
+  focusOverlayTarget(refs.promptInput);
 }
 
 async function copyPromptAgentJson(itemId) {
@@ -20070,6 +20317,7 @@ function scheduleGenerationQueue() {
 async function runGeneration(job) {
   job.started = true;
   job.isRunning = true;
+  const taskPreviewKey = makeJobPreviewKey(job.id);
   const finalImageChunks = new Map();
   let finalImageDataUrl = "";
   let terminalEventReceived = false;
@@ -20175,33 +20423,42 @@ async function runGeneration(job) {
         terminalEventReceived = true;
         payload.item = attachChunkedImageToSavedItem(payload.item, finalImageChunks, finalImageDataUrl || job.previewUrl);
         if (payload.item) {
+          const savedPreviewKey = makeGalleryPreviewKey(payload.item.filename);
           if (job.mode === "reference-analysis") {
             payload.item.mode = "reference-analysis";
             storeReferenceAnalysisGenerationItem(payload.item);
-            replaceReferenceAnalysisGenerationKey(makeJobPreviewKey(job.id), makeGalleryPreviewKey(payload.item.filename));
-            state.referenceAnalysis.previewKey = makeGalleryPreviewKey(payload.item.filename);
-            setReferenceAnalysisFeedback("融图分析图片已生成。", "success");
+            replaceReferenceAnalysisGenerationKey(taskPreviewKey, savedPreviewKey);
+            if (state.referenceAnalysis.previewKey === taskPreviewKey) {
+              state.referenceAnalysis.previewKey = savedPreviewKey;
+              setReferenceAnalysisFeedback("融图分析图片已生成。", "success");
+            }
           }
           if (job.mode === "image-decomposition") {
             payload.item.mode = "image-decomposition";
             storeImageDecompositionGenerationItem(payload.item);
-            replaceImageDecompositionGenerationKey(makeJobPreviewKey(job.id), makeGalleryPreviewKey(payload.item.filename));
-            state.imageDecomposition.previewKey = makeGalleryPreviewKey(payload.item.filename);
-            setImageDecompositionFeedback("图片拆解信息图已生成。", "success");
+            replaceImageDecompositionGenerationKey(taskPreviewKey, savedPreviewKey);
+            if (state.imageDecomposition.previewKey === taskPreviewKey) {
+              state.imageDecomposition.previewKey = savedPreviewKey;
+              setImageDecompositionFeedback("图片拆解信息图已生成。", "success");
+            }
           }
           if (job.mode === "image-edit") {
             payload.item.mode = "image-edit";
             storeImageEditGenerationItem(payload.item);
-            replaceImageEditGenerationKey(makeJobPreviewKey(job.id), makeGalleryPreviewKey(payload.item.filename));
-            state.imageEdit.previewKey = makeGalleryPreviewKey(payload.item.filename);
-            setImageEditFeedback("图片编辑结果已生成。", "success");
+            replaceImageEditGenerationKey(taskPreviewKey, savedPreviewKey);
+            if (state.imageEdit.previewKey === taskPreviewKey) {
+              state.imageEdit.previewKey = savedPreviewKey;
+              setImageEditFeedback("图片编辑结果已生成。", "success");
+            }
           }
           if (job.mode === "quick-blend") {
             payload.item.mode = "quick-blend";
             storeQuickBlendGenerationItem(payload.item);
-            replaceQuickBlendGenerationKey(makeJobPreviewKey(job.id), makeGalleryPreviewKey(payload.item.filename));
-            state.quickBlend.previewKey = makeGalleryPreviewKey(payload.item.filename);
-            setQuickBlendFeedback("快速溶图已生成。", "success");
+            replaceQuickBlendGenerationKey(taskPreviewKey, savedPreviewKey);
+            if (state.quickBlend.previewKey === taskPreviewKey) {
+              state.quickBlend.previewKey = savedPreviewKey;
+              setQuickBlendFeedback("快速溶图已生成。", "success");
+            }
           }
           for (const extra of payload.item.additionalItems || []) recordPromptFilmstripSessionResult(job, extra);
           upsertGalleryItem(payload.item);
@@ -20228,7 +20485,7 @@ async function runGeneration(job) {
               }
             }
           }
-          state.selectedPreviewKey = makeGalleryPreviewKey(payload.item.filename);
+          if (state.selectedPreviewKey === taskPreviewKey) state.selectedPreviewKey = savedPreviewKey;
         }
         handleActivitySuccess(job.id, payload.item);
         removeJob(job.id);
@@ -20352,27 +20609,36 @@ async function runGeneration(job) {
 async function startGeneration(event) {
   event.preventDefault();
   clearError();
+  const previousPreviewKey = state.selectedPreviewKey;
 
   if (state.studioMode === "style-transfer") {
-    const hasPresetStyle = hasSelectedStyleTransferPreset();
+    const preset = getStyleTransferPreset();
+    const hasPresetStyle = preset.value !== STYLE_TRANSFER_CUSTOM_PRESET;
     if (!state.styleTransfer.source?.file || (!hasPresetStyle && !state.styleTransfer.style?.file)) {
       showError(hasPresetStyle ? "请先上传原图。" : "请先上传原图和风格参考图。");
       return;
     }
 
+    const job = applyQueuedJobConfigSnapshot(createStyleTransferJob());
     try {
-      await ensureStyleTransferGenerationFilesReady();
-      await ensureStyleTransferPresetReferenceFileReady();
+      const [sourceFile, styleFile] = await Promise.all([
+        getGenerationReferenceFileForRequest(state.styleTransfer.source),
+        hasPresetStyle ? ensureStyleTransferPresetReferenceFileReady(preset) : getGenerationReferenceFileForRequest(state.styleTransfer.style),
+      ]);
+      if (!sourceFile || !styleFile) throw new Error("原图或风格参考图准备失败。");
+      job.referenceFiles = [sourceFile, styleFile];
+      if (hasPresetStyle) {
+        job.styleTransferReferenceImageName = styleFile.name;
+        job.referenceImageNames = [job.styleTransferSourceImageName, styleFile.name];
+      }
     } catch (error) {
       showError(compactErrorMessage(error instanceof Error ? error.message : String(error), "预设风格图准备失败"));
       return;
     }
-    const job = createStyleTransferJob();
     state.jobs.unshift(job);
-    state.selectedPreviewKey = makeJobPreviewKey(job.id);
+    if (state.activeView === "style-transfer" && state.selectedPreviewKey === previousPreviewKey) state.selectedPreviewKey = makeJobPreviewKey(job.id);
     recordJobQueued(job);
     renderAll();
-    setActiveView("style-transfer");
 
     scheduleGenerationQueue();
     return;
@@ -20395,14 +20661,13 @@ async function startGeneration(event) {
     showError(outputError);
     return;
   }
-  await ensureReferenceGenerationFilesReady();
-
-  const job = createJob();
-  registerPromptFilmstripSessionJob(job); state.jobs.unshift(job);
-  state.selectedPreviewKey = makeJobPreviewKey(job.id);
+  const job = applyQueuedJobConfigSnapshot(createJob());
+  job.referenceFiles = await Promise.all(job.referenceFiles);
+  registerPromptFilmstripSessionJob(job);
+  state.jobs.unshift(job);
+  if (state.activeView === "studio" && state.selectedPreviewKey === previousPreviewKey) state.selectedPreviewKey = makeJobPreviewKey(job.id);
   recordJobQueued(job);
   renderAll();
-  setActiveView("studio");
 
   scheduleGenerationQueue();
 }
@@ -20696,6 +20961,21 @@ function bindPreviewImageViewerRatios() {
 }
 
 function bindEvents() {
+  workbenchTasksButton.addEventListener("click", () => setWorkbenchTasksOpen(true));
+  workbenchTasks.addEventListener("click", (event) => {
+    const target = event.target.closest("button, [data-task-close]");
+    if (!target) return;
+    if (target.hasAttribute("data-task-close")) setWorkbenchTasksOpen(false);
+    else if (target.id === "workbenchTaskRefresh") {
+      void loadGenerationTasks().catch(() => {});
+    } else if (target.id === "workbenchTaskSource" && workbenchTaskUnavailableView) {
+      const view = workbenchTaskUnavailableView;
+      setWorkbenchTasksOpen(false, { restoreFocus: false });
+      void setActiveView(view).then(() => focusOverlayTarget(document.querySelector(".view-root"))).catch((error) => showError(error.message));
+    } else if (target.dataset.taskKey) {
+      void navigateFromWorkbenchTask(workbenchTaskRows.get(target.dataset.taskKey)?.task).catch((error) => showError(error.message));
+    }
+  });
   window.addEventListener("pagehide", () => generationLogUpdates.flush());
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
@@ -21018,6 +21298,7 @@ function bindEvents() {
     state.creation.marketingBatchEnabled = !state.creation.marketingBatchEnabled;
     renderCreationView();
   });
+  refs.creationMarketingBatchImageCountInput?.addEventListener("change", applyCreationMarketingBatchImageCount);
   refs.creationMarketingBatchCountInput?.addEventListener("input", () => renderCreationView());
   refs.creationMarketingBatchCopiesInput?.addEventListener("input", () => renderCreationView());
   refs.creationMarketingBatchStartButton?.addEventListener("click", () => {
@@ -21094,17 +21375,13 @@ function bindEvents() {
   refs.creationRecordSearchInput.addEventListener("input", (event) => {
     state.creation.recordQuery = event.target.value;
     state.creation.recordDetailExpanded = false;
-    state.creation.recordListScrollTop = 0;
-    refs.creationRecordSetList.scrollTop = 0;
-    renderCreationRecordView();
+    refreshCreationRecordSets({ delay: 160 });
   });
   refs.creationRecordDateInput.addEventListener("input", (event) => {
     state.creation.recordDateFilter = normalizeCreationRecordDateFilter(event.target.value);
     if (state.creation.recordDateFilter) state.creation.recordTimeFilter = "all";
     state.creation.recordDetailExpanded = false;
-    state.creation.recordListScrollTop = 0;
-    refs.creationRecordSetList.scrollTop = 0;
-    renderCreationRecordView();
+    refreshCreationRecordSets();
   });
   refs.creationRecordResetFiltersButton.addEventListener("click", () => {
     state.creation.recordQuery = "";
@@ -21112,10 +21389,8 @@ function bindEvents() {
     state.creation.recordDateFilter = "";
     state.creation.recordFailureFilter = "all";
     state.creation.recordDetailExpanded = false;
-    state.creation.recordListScrollTop = 0;
-    refs.creationRecordSetList.scrollTop = 0;
     setCreationRecordFeedback("");
-    renderCreationRecordView();
+    refreshCreationRecordSets();
     refs.creationRecordSearchInput.focus();
   });
   refs.creationRecordSetList.addEventListener("click", (event) => {
@@ -21130,21 +21405,24 @@ function bindEvents() {
   refs.creationRecordSetList.addEventListener("change", (event) => {
     const checkbox = event.target.closest("[data-creation-record-select-set-id]");
     if (!checkbox) return;
+    const row = getCreationRecordPage()?.sets.find((entry) => entry.setId === checkbox.dataset.creationRecordSelectSetId);
+    if (!row) return;
     const selectedIds = new Set(state.creation.recordCheckedSetIds);
-    if (checkbox.checked) selectedIds.add(checkbox.dataset.creationRecordSelectSetId);
-    else selectedIds.delete(checkbox.dataset.creationRecordSelectSetId);
+    if (checkbox.checked) {
+      selectedIds.add(row.setId);
+      creationRecordCheckedRows.set(row.setId, row);
+    } else {
+      selectedIds.delete(row.setId);
+      creationRecordCheckedRows.delete(row.setId);
+    }
     state.creation.recordCheckedSetIds = [...selectedIds];
-    const scrollTop = refs.creationRecordSetList.scrollTop;
-    const scrollLeft = refs.creationRecordSetList.scrollLeft;
-    renderCreationRecordView();
-    refs.creationRecordSetList.scrollTop = scrollTop;
-    refs.creationRecordSetList.scrollLeft = scrollLeft;
-  });
-  refs.creationRecordLoadMoreButton?.addEventListener("click", () => {
-    const filterSignature = getCreationRecordListFilterSignature();
-    state.creation.recordListState = loadMoreCreationRecordListState(state.creation.recordListState, filterSignature);
     renderCreationRecordView();
   });
+  refs.creationRecordSetList.addEventListener("scroll", () => {
+    if (state.activeView !== "creation-record" || !creationRecordRenderedQuery) return;
+    creationRecordBrowser.getList(creationRecordRenderedQuery).scrollTop = refs.creationRecordSetList.scrollTop;
+  });
+  refs.creationRecordLoadMoreButton?.addEventListener("click", () => refreshCreationRecordSets({ more: true }));
   refs.creationRecordSelectAllButton?.addEventListener("click", toggleCreationRecordSelectAll);
   refs.creationRecordResultGrid.addEventListener("click", (event) => {
     const previewTarget = event.target.closest("[data-creation-record-preview-item-id]");
@@ -21396,7 +21674,7 @@ function bindEvents() {
   });
   refs.creationIndustryTemplateBackButton.addEventListener("click", goBackCreationIndustryTemplateLevel);
   refs.creationIndustryTemplateBrowser.addEventListener("click", (event) => {
-    const target = event.target.closest("[data-creation-industry-template-value], [data-creation-industry-level]");
+    const target = event.target.closest("[data-creation-industry-template-value], [data-creation-industry-category-id]");
     if (!target) {
       return;
     }
@@ -21414,10 +21692,7 @@ function bindEvents() {
       return;
     }
 
-    updateCreationIndustryTemplateBrowserLevel(
-      Number.parseInt(target.dataset.creationIndustryLevel || "0", 10),
-      target.dataset.creationIndustryName,
-    );
+    updateCreationIndustryTemplateBrowserLevel(target.dataset.creationIndustryCategoryId);
   });
   refs.creationIndustryTemplateSearchInput.addEventListener("input", () => {
     setCreationIndustryTemplateBrowserOpen(true);
@@ -21696,9 +21971,18 @@ function bindEvents() {
     });
   });
   refs.promptTemplateTextInput?.addEventListener("input", syncPromptTemplateTextareaHeight);
-  refs.promptInput.addEventListener("input", updatePromptCounter);
+  refs.promptInput.addEventListener("input", () => {
+    updatePromptCounter();
+    savePromptDraft();
+  });
   refs.promptInput.addEventListener("keydown", handlePromptGenerationShortcut);
-  refs.promptInput.addEventListener("paste", handleStudioImagePaste); refs.promptEnhanceToggle.addEventListener("click", togglePromptEnhanceMode); refs.promptEnhanceInput.addEventListener("keydown", handlePromptGenerationShortcut);
+  refs.promptInput.addEventListener("paste", handleStudioImagePaste);
+  refs.promptEnhanceToggle.addEventListener("click", () => {
+    togglePromptEnhanceMode();
+    savePromptDraft();
+  });
+  refs.promptEnhanceInput.addEventListener("input", () => savePromptDraft());
+  refs.promptEnhanceInput.addEventListener("keydown", handlePromptGenerationShortcut);
   refs.transparentBackgroundInput.addEventListener("change", syncPromptTransparentBackgroundControl);
   refs.clearPromptButton.addEventListener("click", clearPromptInput);
   refs.styleTransferInstructionInput.addEventListener("keydown", handlePromptGenerationShortcut);
@@ -22094,7 +22378,19 @@ function bindEvents() {
   document.addEventListener("keydown", handlePreviewArrowNavigation);
 
   document.addEventListener("keydown", (event) => {
+    if (event.key === "Tab") {
+      containWorkbenchTab(event);
+      return;
+    }
     if (event.key === "Escape") {
+      if (refs.promptAgentImageViewer.classList.contains("open")) {
+        closePromptAgentImageViewer();
+        return;
+      }
+      if (!workbenchTasks.inert) {
+        setWorkbenchTasksOpen(false);
+        return;
+      }
       const openAssetMenu = document.querySelector("details[data-asset-menu][open]");
       if (openAssetMenu) {
         openAssetMenu.open = false;
@@ -22126,11 +22422,6 @@ function bindEvents() {
 
       if (!refs.promptTemplatePopover.classList.contains("hidden")) {
         setPromptTemplatePopoverOpen(false);
-        return;
-      }
-
-      if (refs.promptAgentImageViewer.classList.contains("open")) {
-        closePromptAgentImageViewer();
         return;
       }
 
@@ -22216,6 +22507,8 @@ async function bootstrap() {
   state.promptTemplates = readPromptTemplates();
   state.promptTemplateDismissedHistoryIds = readDismissedPromptAgentTemplateIds();
   state.selectedPromptTemplateId = state.promptTemplates[0]?.id || "";
+  restorePromptDraft();
+  syncPromptEnhanceMode();
   bindEvents();
   bindStudioDensitySync();
   bindStudioHeightSync();
@@ -22382,9 +22675,18 @@ async function startQuickSuiteGeneration() {
     refs.creationSkuGenerationEnabledInput.checked = false;
     resetCreationDraftPreview();
     applyCreationReferenceFiles(files);
+    const originalDraftRevision = state.creation.draftRevision;
     await ensureCreationReferenceGenerationFilesReady();
+    if (state.creation.draftRevision !== originalDraftRevision) throw new Error("套图资料已更新，请重新提交快捷套图。");
     setQuickSuiteStatus("正在识别商品图…");
-    await analyzeCreationReferenceImages();
+    const analysis = analyzeCreationReferenceImages();
+    const analysisToken = creationReferenceAnalysisRequestToken;
+    await analysis;
+    const currentName = refs.creationProductNameInput.value.trim();
+    if (creationReferenceAnalysisRequestToken !== analysisToken || refs.creationProductDescriptionInput.value.trim() !== details ||
+        (currentName !== productName && currentName !== state.creationReferenceAnalysis.autoFilledProductName)) {
+      throw new Error("套图资料已更新，请重新提交快捷套图。");
+    }
     if (ui.analysisNote) {
       ui.analysisNote.textContent = refs.creationReferenceAnalysisFeedback?.textContent || "";
       ui.analysisNote.hidden = !ui.analysisNote.textContent;
@@ -22398,10 +22700,11 @@ async function startQuickSuiteGeneration() {
     refs.creationSizeInput.value = size;
     refs.creationTargetLanguageInput.value = language;
     syncCreationExplicitSetParameters({ imageCount: count, ratio, resolutionTier: size, targetLanguage: language });
+    const planDraftRevision = state.creation.draftRevision;
     setQuickSuiteStatus("正在生成套图计划…");
     await requestCreationPlanPreview();
     const plan = getFrozenCreationEffectivePlan();
-    if (state.creation.planDirty || !plan || plan.canGenerate === false) {
+    if (planDraftRevision !== state.creation.draftRevision || state.creation.planDirty || !plan || plan.canGenerate === false) {
       throw new Error(refs.creationFeedback?.textContent || "套图计划未就绪，请检查商品资料后重试。");
     }
     renderQuickSuitePlan(plan.items);

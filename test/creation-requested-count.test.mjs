@@ -3,16 +3,17 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { deepFreezeCreationPlanValue, resolveCreationSelectedRolesSubmission } from "../lib/creation-browser-plan-state.mjs";
+import { buildCreationPlan } from "../lib/creation-planner.mjs";
 import { buildCreationQueuedSet } from "../lib/creation-suite-queue.mjs";
 
-async function createCountHarness({ selectedCount = 20, aiMarketing = true } = {}) {
+async function createCountHarness({ selectedCount = 20, aiMarketing = true, platformSetOverrides = { imageCount: selectedCount } } = {}) {
   const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
   const source = (name) => {
     const match = app.match(new RegExp(`function ${name}\\([^]*?\\r?\\n\\}`));
     assert.ok(match, `${name} must exist`);
     return match[0];
   };
-  let frozenPayload = { values: { platformSetOverrides: { imageCount: selectedCount } } };
+  let frozenPayload = { values: { platformSetOverrides } };
   const scope = {
     FormData, JSON, structuredClone,
     state: { creation: {}, creationReferenceAnalysis: {}, creationReferenceFiles: [], clientSessionId: "count-test" },
@@ -30,9 +31,10 @@ async function createCountHarness({ selectedCount = 20, aiMarketing = true } = {
     getFrozenCreationEffectivePlan: () => scope.state.creation.effectivePlan,
     getCreationSelectedLanguage: () => ({ value: "zh-CN" }),
     getCreationSelectedRoles: () => [],
-    getCreationPlanPreviewImageCount: () => Number(scope.refs.creationImageCountInput.value),
+    getCreationSelectedImageCount: () => Number(scope.refs.creationImageCountInput.value),
+    getCreationPlanPreviewImageCount: () => scope.getCreationSelectedImageCount(),
+    isCreationInfographicRebuildRequired: () => scope.getCreationSelectedImageCount() === 0,
     getCreationSelectedDimensionUnitMode: () => "original",
-    isCreationInfographicRebuildRequired: () => false,
     getSelectedReasoningEffort: () => "high",
     getCreationSelectedPlatform: () => ({ value: "universal" }),
     resolveCreationReferenceAnalysisContextCategoryValue: () => "general",
@@ -115,5 +117,28 @@ test("explicit record hydration still restores saved counts including zero", asy
     const { scope } = await createCountHarness();
     scope.hydrateCreationEffectivePlan({ imageCount: count, carouselImageCount: count, items: [] });
     assert.equal(scope.refs.creationImageCountInput.value, String(count));
+  }
+});
+
+test("普通规划使用表单选择的 0 张，并允许从旧的 0 张覆盖切回普通套图", async () => {
+  for (const [selectedCount, platformSetOverrides] of [[0, {}], [0, { imageCount: 18 }], [6, { imageCount: 0 }]]) {
+    const { scope } = await createCountHarness({ selectedCount, platformSetOverrides, aiMarketing: false });
+    scope.refs.creationSkuGenerationEnabledInput = { checked: false };
+    scope.buildCreationReferenceRolePayload = () => [{ index: 1, filename: "dimensions.png", role: "dimensions" }];
+    const request = scope.buildCreationPlanPreviewFormData();
+    assert.equal(request.get("imageCount"), String(selectedCount));
+    const plan = buildCreationPlan(Object.fromEntries(request));
+    assert.equal(plan.carouselImageCount, selectedCount);
+    if (selectedCount === 0) {
+      assert.equal(plan.infographicRebuildEnabled, true);
+      assert.equal(plan.infographicRebuildCount, 1);
+      assert.equal(plan.totalPlannedItemCount, 1);
+      assert.deepEqual(plan.items.map((item) => item.itemKind), ["infographic-rebuild"]);
+      assert.equal(plan.slots.filter((slot) => slot.enabled !== false).length, 0);
+      scope.hydrateCreationEffectivePlan(plan, { preserveImageCount: true });
+      const generation = scope.buildCreationFormData();
+      assert.equal(generation.get("imageCount"), "0");
+      assert.equal(JSON.parse(generation.get("effectivePlan")).carouselImageCount, 0);
+    }
   }
 });

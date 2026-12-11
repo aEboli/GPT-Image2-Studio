@@ -69,35 +69,21 @@ test("planning instruction requires visible differences before image generation"
   assert.ok(CREATION_MARKETING_PLAN_INSTRUCTION.includes("不能把差异留给生图模型临场发挥"));
 });
 
-for (const repaired of [true, false]) {
-  test("visual prompt duplicates " + (repaired ? "are rewritten before any image call" : "stay out of generation after bounded text repairs"), async () => {
-    const fixture = draft();
-    const good = marketingPlanFixture(4).payload.items[3];
-    let calls = 0;
-    const plan = await requestCreationMarketingPlan({ input: fixture.input, referenceImages, config, fetchImpl: async (_url, init) => {
-      calls += 1;
-      const body = JSON.parse(init.body);
-      assert.equal(body.text.format.name, "creation_marketing_plan_json");
-      assert.ok(!(body.tools || []).some((tool) => tool.type === "image_generation"));
-      if (calls === 1) return Response.json({ output_text: JSON.stringify(fixture.payload) });
-      const context = JSON.parse(body.input[0].content.find((entry) => entry.type === "input_text" && entry.text.startsWith("{")).text);
-      assert.deepEqual(context.repair_request.target_item_ids, ["ai-4"]);
-      assert.ok(context.repair_request.issues.some((issue) => issue.basis === "prompt"));
-      assert.equal(context.repair_request.accepted_items.find((row) => row.item_id === "ai-3").prompt, fixture.payload.items[2].prompt);
-      assert.ok(!context.repair_request.accepted_items.find((row) => row.item_id === "ai-1").prompt);
-      return Response.json({ output_text: JSON.stringify({ suite_strategy: fixture.payload.suite_strategy, items: [repaired ? good : fixture.payload.items[3]] }) });
-    } });
-    assert.equal(calls, repaired ? 2 : 3);
-    assert.equal(plan.imageCount, repaired ? 4 : 3);
-    assert.equal(plan.pendingAdjustmentCount, repaired ? 0 : 1);
-    assert.deepEqual(plan.items.slice(0, 3).map((row) => row.prompt), apply(fixture, plan.marketingPlan.creativeAgent).items.slice(0, 3).map((row) => row.prompt));
-    if (!repaired) {
-      const frozen = buildCreationSubmittedPlan({ effectivePlan: JSON.stringify(plan) });
-      assert.equal(frozen.items[3].enabled, false);
-      assert.equal(frozen.items[3].evidenceBlocked, true);
-    }
-  });
-}
+test("visual prompt duplicates reach frozen generation with a local warning", async () => {
+  const fixture = draft();
+  let calls = 0;
+  const plan = await requestCreationMarketingPlan({ input: fixture.input, referenceImages, config, fetchImpl: async () => {
+    calls += 1;
+    return Response.json({ output_text: JSON.stringify(fixture.payload) });
+  } });
+  assert.equal(calls, 1);
+  assert.equal(plan.imageCount, 4);
+  assert.equal(plan.pendingAdjustmentCount, 0);
+  assert.ok(plan.marketingPlan.quality.issues.some((issue) => issue.basis === "prompt" && issue.severity === "warning"));
+  const frozen = buildCreationSubmittedPlan({ effectivePlan: JSON.stringify(plan) });
+  assert.equal(frozen.items[3].enabled, true);
+  assert.equal(frozen.items[3].prompt, plan.items[3].prompt);
+});
 
 test("distinct prompts still need one planning call without an extra audit model", async () => {
   const fixture = marketingPlanFixture(4);

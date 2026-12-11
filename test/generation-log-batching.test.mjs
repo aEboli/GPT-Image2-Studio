@@ -32,7 +32,7 @@ function fixture() {
   };
   runInNewContext(between("function writeGenerationLogStore(", "function readGalleryMetadataCache(") +
     between("function recordActivity(", "async function copyLightboxPrompt(") +
-    between("function bindEvents() {", "  creationLogoLibrary.bind();").replace("function bindEvents() {", "") +
+    between('  window.addEventListener("pagehide", () => generationLogUpdates.flush());', "  creationLogoLibrary.bind();") +
     "this.flushLogs = () => generationLogUpdates.flush();", context);
   return { context, writes, calls, listeners, document, setOpen: (value) => { open = value; } };
 }

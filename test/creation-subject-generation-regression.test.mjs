@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildCreationPlan, buildCreationSubmittedPlan } from "../lib/creation-planner.mjs";
 import { buildCreationItemReferenceImages, buildCreationGenerationReferenceImageLabels } from "../lib/creation-reference-labels.mjs";
+import { buildCreationItemGenerationPrompt } from "../lib/creation-generation-parameters.mjs";
 import { applyCreationMarketingPlan, buildCreationMarketingContext } from "../lib/creation-marketing-plan.mjs";
 import { normalizeCreationSetManifest } from "../lib/creation-store.mjs";
 import { buildCreationRepairPlan } from "../lib/creation-repair.mjs";
@@ -108,4 +109,104 @@ test("多款式图保留已提供的黑色和卡其两种商品，不被全套�
   assert.ok(selected.some((image) => image.filename === "khaki.png"));
   const labels = buildCreationGenerationReferenceImageLabels(selected, plan.referenceImageRoles, { ...item, promptContext: { version: 1 } });
   assert.ok(labels.some((label) => /black\.png.*(?:variant|Variant)/.test(label)));
+});
+
+test("同名的独立 SKU 通过稳定索引锁定本款原图", () => {
+  const uploads = [
+    { filename: "same.png", referenceIndex: 1 },
+    { filename: "same.png", referenceIndex: 2 },
+    { filename: "texture.png", referenceIndex: 3 },
+  ];
+  const uploadRoles = [
+    { filename: "same.png", index: 1, role: "reference-product" },
+    { filename: "same.png", index: 2, role: "product" },
+    { filename: "texture.png", index: 3, role: "material" },
+  ];
+  const item = {
+    role: "sku",
+    skuSubject: { filenames: ["same.png"], referenceIndexes: [2] },
+    skuSupportingReferenceRoles: ["material"],
+    promptContext: { version: 1 },
+  };
+  const selected = buildCreationItemReferenceImages(item, uploads, uploadRoles);
+  assert.deepEqual(selected, [uploads[1], uploads[2]]);
+  const labels = buildCreationGenerationReferenceImageLabels(selected, uploadRoles, item);
+  assert.match(labels[0], /Reference 2: .*Attachment 1\. Product identity;/);
+  assert.match(labels[1], /Attachment 2\. Supporting material facts only/);
+});
+
+test("历史 AI 套图把冻结的主体放在第一个实际附件，保留原始参考图编号", () => {
+  const item = {
+    role: "scene",
+    promptContext: { version: 1 },
+    marketingAssignment: { referenceIndexes: [3, 2] },
+    referenceSelection: {
+      version: 1,
+      referenceIndexes: [3, 2],
+      needs: [{ referenceIndex: 2, purpose: "identity", reason: "本款商品" }],
+    },
+  };
+  const selected = buildCreationItemReferenceImages(item, images, roles);
+  assert.deepEqual(selected, [images[1], images[2]]);
+  assert.deepEqual(item.referenceSelection.referenceIndexes, [3, 2]);
+  const labels = buildCreationGenerationReferenceImageLabels(selected, roles, item);
+  assert.match(labels[0], /Reference 2: .*Attachment 1\. Product identity;/);
+  assert.match(labels[1], /Reference 3: .*Attachment 2\./);
+  const legacyImages = images.map(({ filename }) => ({ filename }));
+  const legacySelected = buildCreationItemReferenceImages(item, legacyImages, roles);
+  assert.deepEqual(legacySelected, [legacyImages[1], legacyImages[2]]);
+  assert.match(buildCreationGenerationReferenceImageLabels(legacySelected, roles, item)[0], /Attachment 1\. Product identity;/);
+});
+
+test("直接生成的历史主图引用以实际附件为准，未标注的首图也有主体身份", () => {
+  const item = { role: "hero" };
+  const selected = buildCreationItemReferenceImages(item, images);
+  assert.deepEqual(selected, [images[0]]);
+  const labels = buildCreationGenerationReferenceImageLabels(selected, [], item);
+  assert.match(labels[0], /Reference 1: .*Attachment 1\. Primary product identity anchor/);
+});
+
+test("有稳定索引的同名辅助图不会继承另一张上传图的角色说明", () => {
+  const uploads = [{ filename: "same.png", referenceIndex: 1 }, { filename: "same.png", referenceIndex: 3 }];
+  const roleData = [{ filename: "same.png", index: 1, role: "reference-product", note: "primary-only detail" }];
+  const labels = buildCreationGenerationReferenceImageLabels(uploads, roleData, { role: "product-detail", promptContext: { version: 1 } });
+  assert.match(labels[1], /^Reference 3: .*Attachment 2\. Supporting reference facts only/);
+  assert.doesNotMatch(labels[1], /product evidence|primary-only detail/);
+});
+
+test("同一运行时保真约束优先于创意描述，并放行多款式构图", () => {
+  const frozen = "PRODUCT FIDELITY: khaki.png is the product.\nStage the product in a ski lodge with side lighting.";
+  for (const role of ["hero", "scene", "sku"]) {
+    const finalPrompt = buildCreationItemGenerationPrompt(frozen, {}, { role }, { hasPrimaryProductImage: true });
+    assert.match(finalPrompt, /^Use the product in attachment 1 as the visual authority for this shot\./);
+    assert.match(finalPrompt, /assigned state reference/);
+    assert.match(finalPrompt, /Check each visible piece separately/);
+    assert.match(finalPrompt, /Keep every component and marking on the correct piece and surface/);
+    assert.match(finalPrompt, /Keep the planned crop, pose and subject count/);
+    assert.ok(finalPrompt.includes(frozen));
+    assert.equal([...finalPrompt.matchAll(/PRODUCT FIDELITY:/g)].length, 1);
+  }
+  const historical = buildCreationItemGenerationPrompt("Follow the old scene brief.", {}, { role: "scene" }, { hasPrimaryProductImage: true });
+  assert.match(historical, /^Use the product in attachment 1/);
+  assert.match(historical, /Follow the old scene brief\./);
+  const variants = buildCreationItemGenerationPrompt(frozen, {}, { role: "series-showcase" }, { hasPrimaryProductImage: true });
+  assert.ok(variants.startsWith(frozen));
+  const textOnly = buildCreationItemGenerationPrompt(frozen, {}, { role: "hero" }, { hasReferenceImages: false });
+  assert.doesNotMatch(textOnly, /the product in attachment 1/);
+});
+
+test("主体附件的保真说明以该原图的可见结构为准", () => {
+  const roleData = [
+    { index: 1, filename: images[0].filename, role: "product", note: "Two gloves, a wrist controller and HOT mark on each." },
+    { index: 2, filename: images[1].filename, role: "feature" },
+  ];
+  const item = {
+    role: "scene",
+    promptContext: { version: 1 },
+    contentAssignment: { referenceSources: [{ index: 1, note: "Auxiliary ad text and other variant" }] },
+    referenceSelection: { version: 1, needs: [{ referenceIndex: 1, purpose: "identity" }] },
+  };
+  const labels = buildCreationGenerationReferenceImageLabels(images.slice(0, 2), roleData, item);
+  assert.match(labels[0], /a wrist controller and HOT mark on each/);
+  assert.doesNotMatch(labels[0], /Auxiliary ad text and other variant/);
 });

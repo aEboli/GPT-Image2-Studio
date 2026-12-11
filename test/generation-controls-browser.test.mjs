@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import * as imageRouteConfig from "../lib/image-route-config.mjs";
 import { appendBrowserConfigToFormData } from "../lib/browser-config.mjs";
+import { getGenerationReferenceFileForRequest } from "../lib/generation-client.mjs";
 import {
   getGrokImageQualityOptions,
   getImageQualityOptions,
@@ -87,9 +88,11 @@ function createHarness({ route = "a", browserConfig = {} } = {}) {
     resolveDirectImageModelMapping, isGptImage26, formatImageModelLabel,
     imageOptions: {}, structuredClone,
     getImageOptionsView: () => ({ read: () => context.imageOptions, refresh() {} }),
+      getMountedLazyViewModule: () => null,
     formatRenderCount: 0,
     renderOutputFormatOptions() { context.formatRenderCount += 1; },
     ...imageRouteConfig, refs, document, FormData, createConfigModelPickerController, appendBrowserConfigToFormData,
+    queuedJobConfigSnapshots: new WeakMap(), getGenerationReferenceFileForRequest,
     state: { activeView: "studio", studioMode: "prompt", referenceFiles: [], configSection, config: { defaults: { quality: "high" } } },
     getGrokImageQualityOptions, getImageQualityOptions, normalizeGrokImageQuality, normalizeImageQualityForRoute, normalizeImageQuality, normalizeOutputFormat,
     normalizeGenerationSize, normalizeModelProtocolImageSize, normalizePromptOutputSelection, resolvePromptOutputFormat, getOutputFormatOptions,
@@ -124,6 +127,8 @@ function createHarness({ route = "a", browserConfig = {} } = {}) {
     "setActiveView", "setStudioGenerationMode", "normalizeSizeForSelectedRoute", "resolveGenerationSizeForSelectedRoute",
     "selectConfigSection", "createJob", "savePromptAttemptPreview",
     "applyQueuedJobConfigSnapshot", "appendJobConfigToFormData",
+    "startGeneration", "buildGenerationFormData", "createImageDecompositionJob", "startImageDecompositionGeneration",
+    "appendImageDecompositionReferencesToFormData",
     "getCurrentImageCapabilityModel", "getCurrentMaxReferenceImages", "formatMappedImageModelLabel",
     "supportsAutomaticPromptOutput", "getPromptOutputDecision",
   ].map((name) => {
@@ -141,6 +146,61 @@ function createHarness({ route = "a", browserConfig = {} } = {}) {
   vm.runInNewContext([...functions, app.slice(pickerStart, pickerEnd), app.slice(eventsStart, eventsEnd), app.slice(toggleStart, toggleEnd)].join("\n"), context);
   return context;
 }
+
+test("submissions keep their own ordered reference bytes, prompt, mode and provider while files are being prepared", async () => {
+  const browserConfig = { directImageBaseUrl: "https://first.example/v1", directImageApiKey: "first-test-key" };
+  const context = createHarness({ route: "b", browserConfig });
+  const event = { preventDefault() {} };
+  const first = Promise.withResolvers();
+  const item = (name, bytes, generationFilePromise) => ({
+    file: new File([bytes], name, { type: "image/png" }), generationFilePromise,
+  });
+  Object.assign(context, {
+    clearError() {}, showError: assert.fail, hasReachedGenerationQueueLimit: () => false,
+    getCurrentGenerationQueueRoute: () => "b", getImageOptionsView: () => ({ read: () => ({}), getPromptError: () => "" }),
+    buildPromptModePrompt: () => context.refs.promptInput.value,
+    createImageDecompositionGenerationFile: (entry) => entry.file,
+    registerImageDecompositionGenerationKey() {}, setImageDecompositionFeedback() {},
+    registerPromptFilmstripSessionJob() {}, makeJobPreviewKey: (id) => `job:${id}`,
+    recordJobQueued: (job) => context.applyQueuedJobConfigSnapshot(job),
+    renderAll() {}, setActiveView() {}, scheduleGenerationQueue() {},
+  });
+  Object.assign(context.state, { jobs: [], imageDecomposition: {} });
+  context.refs.promptInput.value = "edit glove";
+  context.state.referenceFiles = [item("design.png", "original design", first.promise), item("glove.png", "glove bytes")];
+  const gloveSubmission = context.startGeneration(event);
+
+  browserConfig.directImageBaseUrl = "https://second.example/v1";
+  browserConfig.directImageApiKey = "second-test-key";
+  context.refs.promptInput.value = "edit bottle";
+  context.state.referenceFiles = [item("bottle.png", "bottle bytes")];
+  await context.startGeneration(event);
+
+  Object.assign(context.refs, {
+    imageDecompositionRatioInput: createControl("1:1"), imageDecompositionSizeInput: createControl("1024x1024"),
+    imageDecompositionLanguageInput: createControl("uk"), imageDecompositionCustomLanguageInput: createControl(),
+    imageDecompositionFeatureCardsInput: createControl("off"),
+  });
+  context.state.imageDecomposition.file = item("thermos.png", "thermos bytes");
+  await context.startImageDecompositionGeneration();
+  first.resolve(item("design.png", "compressed design bytes").file);
+  await gloveSubmission;
+
+  const requests = new Map(context.state.jobs.map((job) => [job.prompt, context.buildGenerationFormData(job)]));
+  const glove = requests.get("edit glove");
+  assert.ok(glove);
+  assert.equal(glove.get("mode"), null);
+  assert.equal(glove.get("directImageApiKey"), "first-test-key");
+  assert.equal(glove.get("directImageBaseUrl"), "https://first.example/v1");
+  assert.deepEqual(glove.getAll("referenceImages").map((file) => file.name), ["design.png", "glove.png"]);
+  assert.deepEqual(await Promise.all(glove.getAll("referenceImages").map((file) => file.text())), ["compressed design bytes", "glove bytes"]);
+  const bottle = requests.get("edit bottle");
+  assert.equal(bottle.get("directImageApiKey"), "second-test-key");
+  assert.equal(await bottle.get("referenceImages").text(), "bottle bytes");
+  const decomposition = [...requests.values()].find((request) => request.get("mode") === "image-decomposition");
+  assert.equal(decomposition.get("targetLanguage"), "uk");
+  assert.equal(await decomposition.get("referenceImages").text(), "thermos bytes");
+});
 
 test("提示词默认自动、双向切换工作流和模型后保留手动格式", () => {
   const context = createHarness();

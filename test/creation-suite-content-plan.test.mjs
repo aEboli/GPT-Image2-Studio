@@ -6,6 +6,7 @@ import { applyCreationPlanOverrides, buildCreationPlan, buildCreationSubmittedPl
 import { allocateCreationProductScenes, normalizeCreationProductInsights } from "../lib/creation-product-insights.mjs";
 import { normalizeCreationSetManifest } from "../lib/creation-store.mjs";
 import { buildCreationRepairPlan } from "../lib/creation-repair.mjs";
+import { getCreationItemMarketingBriefRows } from "../lib/creation-item-display.mjs";
 import { buildCreationQueuedSet as buildCreationQueuedSetFromState } from "../lib/creation-suite-queue.mjs";
 import { buildCreationItemReferenceImages, buildCreationGenerationReferenceImageLabels } from "../lib/creation-reference-labels.mjs";
 import { resolveCreationSelectedRolesSubmission } from "../lib/creation-browser-plan-state.mjs";
@@ -164,6 +165,38 @@ test("assigned reference selection and labels exclude unrelated facts even when 
   assert.doesNotMatch(labels, /UNRELATED_NOTE/);
 });
 
+test("direct hero uses the observed product state and the use scene attaches the necessary detail", () => {
+  const input = gloveAnalysisInput({ selectedRoles: ["hero"] });
+  input.referenceImageRoles.push(
+    { index: 2, filename: "fit-chart.png", role: "dimensions" },
+    { index: 3, filename: "fingertips.png", role: "feature" },
+    { index: 4, filename: "battery-card.png", role: "feature" },
+  );
+  const { confirmed_facts: facts, usage_scenarios: [scene] } = input.productInsights;
+  input.productInsights.usage_scenarios = [{ ...scene, fact_ids: ["fingers", "battery"] }];
+  Object.assign(facts.find((fact) => fact.id === "fingers"), { kind: "appearance", reference_indexes: [2, 3] });
+  facts.find((fact) => fact.id === "battery").reference_indexes = [4];
+  input.productInsights.marketing_recommendations = [{ id: "crop", text: "放大触屏局部，裁掉另一只手套", fact_ids: ["fingers"] }];
+  const uploads = input.referenceImageRoles.map(({ index, filename }) => ({ referenceIndex: index, filename }));
+  const heroPlan = buildCreationPlan({ ...input, referenceImages: uploads });
+  const [hero] = heroPlan.items;
+  assert.deepEqual(hero.referenceSelection.referenceIndexes, [1]);
+  assert.deepEqual(hero.contentAssignment.sceneAssignments, []);
+  assert.match(hero.prompt, /with each piece separately visible and its distinctive hardware and original markings unobstructed/);
+  assert.equal(heroPlan.productInsights.marketingRecommendations[0].id, "crop");
+  assert.doesNotMatch(hero.prompt, /裁掉另一只手套/);
+
+  const preview = buildCreationPlan({ ...input, selectedRoles: ["scene"], referenceImages: uploads });
+  const frozen = buildCreationSubmittedPlan({ effectivePlan: JSON.stringify(preview) });
+  const [item] = frozen.items;
+  const references = buildCreationItemReferenceImages(item, uploads, frozen.referenceImageRoles);
+  assert.deepEqual(references, [uploads[0], uploads[2]]);
+  assert.deepEqual(item.referenceSelection.needs[1].factIds, ["fingers"]);
+  const labels = buildCreationGenerationReferenceImageLabels(references, frozen.referenceImageRoles, item);
+  assert.match(labels[1], /Reference 3: .*Attachment 2\./);
+  assert.match(labels[1], /Transfer an alternate state where this attachment clearly shows it on the matching part/);
+});
+
 test("supporting appearance and a dimension-check scene cannot duplicate the main detail and size tasks", () => {
   const input = gloveAnalysisInput();
   input.referenceImageRoles.push({ index: 2, filename: "black-phone.png", role: "feature" });
@@ -198,7 +231,9 @@ test("browser normalization and plan preview retain and display the assigned con
     refs, document: { createElement: element }, state: {},
     CREATION_PREVIEW_SLOTS: [], cloneCreationPlanValue: (value, fallback) => value ?? fallback,
     normalizeCreationGenerationSnapshotForView: () => ({}), normalizeCreationCoverageFields: () => ({}),
+    isCreationItemPendingAdjustment: () => false,
     getCreationDisplayedPlanContext: () => ({ plan }),
+    getCreationItemMarketingBriefRows,
     createFrozenCreationPlatformPayload: () => ({ values: { platformSetOverrides: {}, platformItemOverrides: [] } }),
     getCreationPlatformPlanDisplayCounts: () => ({}),
   });

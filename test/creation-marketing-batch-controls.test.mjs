@@ -3,6 +3,16 @@ import test from "node:test";
 import * as batch from "../lib/creation-marketing-batch.mjs";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+test("batch image count normalizes to the supported options and is saved in state", () => {
+  assert.equal(batch.normalizeCreationMarketingBatchImageCount("10"), 10);
+  assert.equal(batch.normalizeCreationMarketingBatchImageCount("5"), 6);
+  assert.equal(batch.normalizeCreationMarketingBatchImageCount("0"), 0);
+  assert.equal(batch.normalizeCreationMarketingBatchImageCount("21"), 20);
+  const state = batch.createCreationMarketingBatchState({ count: 2, copiesPerScheme: 1, requestedImageCount: 10 });
+  assert.equal(state.requestedImageCount, 10);
+  assert.equal(state.targetQueueCount, 2);
+});
 function deferred() {
   let resolve, reject;
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });

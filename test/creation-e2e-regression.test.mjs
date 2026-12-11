@@ -397,7 +397,10 @@ test("single-SKU and missing-size items never call the upstream during generatio
   onlyBlocked.items = onlyBlocked.items.filter((item) => item.role !== "hero");
   const rejected = await postForm(baseUrl, "/api/creation/generate", makeCreationForm({ fields: { ...fields, effectivePlan: JSON.stringify(onlyBlocked) } }));
   assert.equal(rejected.events.some((event) => event.eventName === "error" && /拦截/.test(event.payload.message)), true);
+  assert.equal(rejected.events.some((event) => event.eventName === "set_started"), false);
   assert.equal(requests.length, requestCount, "an entirely blocked plan must make zero upstream requests");
+  const records = await (await fetch(`${baseUrl}/api/creation/sets`)).json();
+  assert.deepEqual(records.map((record) => record.setId), [set.setId], "a rejected plan must not leave an empty asset record");
 
   // A selected khaki carousel anchor must not replace a separately requested black SKU.
   const variantRoles = [
@@ -445,10 +448,16 @@ test("single-SKU and missing-size items never call the upstream during generatio
   assert.deepEqual(requestImages(khakiRequest), [imageUrls[1]]);
   assert.deepEqual(requestImages(heroRequest), [imageUrls[1]]);
   assert.deepEqual(requestImages(comparisonRequest), [imageUrls[1], imageUrls[0]]);
+  for (const body of [blackRequest, khakiRequest, heroRequest]) {
+    assert.match(requestText(body), /^Use the product in attachment 1 as the visual authority/);
+    assert.match(requestText(body), /Attachment 1\./);
+  }
+  assert.doesNotMatch(requestText(comparisonRequest), /^Use the product in attachment 1 as the visual authority/);
   const blackItem = variantSet.items.find((item) => item.skuSubject?.id === "black");
   const repairedVariant = await postForm(baseUrl, "/api/creation/repair", variantForm({ setId: variantSet.setId, itemId: blackItem.itemId }));
   assert.equal(repairedVariant.events.some((event) => event.eventName === "error"), false, repairedVariant.text);
   const repairedRequest = requests.filter((entry) => entry.path.endsWith("/responses")).at(-1).body;
+  assert.match(requestText(repairedRequest), /^Use the product in attachment 1 as the visual authority/);
   assert.match(requestText(repairedRequest), /PRODUCT FIDELITY: black\.png/);
   assert.deepEqual(requestImages(repairedRequest), [imageUrls[0]]);
 });
@@ -517,6 +526,15 @@ test("balanced content tasks survive preview, upstream generation, storage and r
   assert.ok(requests.some((request) => JSON.stringify(request).includes(marketingRecommendation)), "the image upstream receives the analyst recommendation");
   assert.ok(requests.every((request) => JSON.stringify(request).includes("PRODUCT FIDELITY:")), "template image requests retain reference fidelity");
   assert.ok(requests.every((request) => surfaceLocks.every((lock) => !JSON.stringify(request).includes(lock))), "template image requests ignore legacy analysis locks");
+  for (const item of completed.items.filter((entry) => entry.status === "completed")) {
+    if (item.contentAssignment?.kind === "scene") {
+      assert.match(item.generationPrompt, /CANVAS TEXT: new text in Simplified Chinese.*short headline with one or two smaller supporting lines/i);
+      assert.ok(requests.some((request) => JSON.stringify(request).includes(JSON.stringify(item.generationPrompt))));
+    } else if (["multi-angle", "atmosphere"].includes(item.role)) {
+      assert.match(item.generationPrompt, /CANVAS TEXT: existing product markings only/i);
+      assert.doesNotMatch(item.generationPrompt, /smaller supporting lines|with factual labels/i);
+    }
+  }
   for (const item of completed.items) {
     const original = plan.items.find((entry) => entry.itemId === item.itemId);
     assert.deepEqual(item.contentAssignment, original.contentAssignment);

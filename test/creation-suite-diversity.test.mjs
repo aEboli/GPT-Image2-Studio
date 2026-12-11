@@ -73,10 +73,10 @@ test("every category template plans distinct carousel slots", () => {
 test("apparel templates keep the multi-angle slot instead of a second fit image", () => {
   const items = carouselItems(
     buildUniversalPlan({
-      productName: "连衣裙",
-      productDescription: "雪纺 收腰",
-      sellingPoints: ["显瘦"],
-      industryTemplate: "category:C01-001-004-001",
+      productName: "女式短靴",
+      productDescription: "及踝系带",
+      sellingPoints: ["侧面拉链"],
+      industryTemplate: "category:1748",
     }),
   );
   const roles = items.map((item) => item.role);
@@ -107,7 +107,7 @@ const GUARANTEED_ROLE_GROUPS = [
 ];
 
 test("every full universal set keeps all six guaranteed image jobs", () => {
-  for (const industryTemplate of ["general", "apparel", "electronics", "food", "category:C17-001-001-001"]) {
+  for (const industryTemplate of ["general", "apparel", "electronics", "food", "category:7844"]) {
     const items = carouselItems(buildUniversalPlan({ productName: "测试商品", industryTemplate }));
     assert.equal(items.length, CAROUSEL_SLOTS, industryTemplate);
     const roles = items.map((item) => item.role);
@@ -128,20 +128,20 @@ test("person-led roles shrink by at most one replacement per category budget", (
   // Commercial CG is product-led; the three person-led jobs fit budgets of three or more.
   assert.equal(countPersonRoles("general"), 3);
   assert.equal(countPersonRoles("apparel"), 3);
-  assert.equal(countPersonRoles("category:C02-002-003-001"), 3);
+  assert.equal(countPersonRoles("category:2047"), 3);
 
   // structure-cutaway is the only replacement image type for a person role, so every lower
   // budget can swap out exactly one person job, leaving commercial CG intact.
   assert.equal(countPersonRoles("electronics"), 3);
-  assert.equal(countPersonRoles("category:C07-001-001-001"), 2);
-  assert.equal(countPersonRoles("category:C17-001-001-001"), 2);
+  assert.equal(countPersonRoles("category:4677"), 2);
+  assert.equal(countPersonRoles("category:7844"), 2);
 
   // The removed person job is replaced by the structure-cutaway role, not dropped silently.
   assert.equal(rolesFor("general").includes("craft-process"), false);
   assert.equal(rolesFor("electronics").includes("craft-process"), false);
-  assert.equal(rolesFor("category:C07-001-001-001").includes("craft-process"), true);
+  assert.equal(rolesFor("category:4677").includes("craft-process"), true);
   assert.equal(rolesFor("electronics").includes("atmosphere"), true);
-  assert.equal(rolesFor("category:C07-001-001-001").includes("atmosphere"), true);
+  assert.equal(rolesFor("category:4677").includes("atmosphere"), true);
 });
 test("two different products do not share the same visual format lineup", () => {
   const formats = (productName) => carouselItems(buildUniversalPlan({

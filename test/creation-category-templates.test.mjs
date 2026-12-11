@@ -1,225 +1,139 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import {
+import * as catalog from "../lib/creation-category-templates.mjs";
+
+const {
   CREATION_CATEGORY_TEMPLATE_OPTIONS,
-  CREATION_INDUSTRY_TEMPLATE_OPTIONS,
+  getCreationCategoryChildren,
+  getCreationCategoryNode,
   findCreationIndustryTemplateMatch,
   findCreationIndustryTemplateProductNameMatch,
   normalizeCreationIndustryTemplate,
   searchCreationIndustryTemplates,
-} from "../lib/creation-category-templates.mjs";
+} = catalog;
 
-function assertNonEmptyHintArray(template, fieldName) {
-  assert.ok(Array.isArray(template[fieldName]), `${template.value} should expose ${fieldName} as an array`);
-  assert.ok(template[fieldName].length > 0, `${template.value} should expose non-empty ${fieldName}`);
-}
+test("the SHEIN category tree includes every node in source order and allows only leaf templates", () => {
+  assert.equal(CREATION_CATEGORY_TEMPLATE_OPTIONS.length, 6314);
+  const levels = [0, 0, 0, 0];
+  const leafLevels = [0, 0, 0, 0];
+  const ids = new Set();
 
-function assertTemplateHasInheritedPromptStrategy(template) {
-  assertNonEmptyHintArray(template, "sceneHints");
-  assertNonEmptyHintArray(template, "detailHints");
-  assertNonEmptyHintArray(template, "avoidHints");
-  assert.ok(
-    template.rolePromptInstructions && typeof template.rolePromptInstructions === "object",
-    `${template.value} should expose rolePromptInstructions as an object`,
-  );
-  assert.ok(
-    Object.keys(template.rolePromptInstructions).length > 0,
-    `${template.value} should expose at least one rolePromptInstructions key`,
-  );
-}
+  function visit(parentId, parentPath = "", level = 1) {
+    for (const node of getCreationCategoryChildren(parentId)) {
+      assert.equal(node.parentId, parentId);
+      assert.equal(node.level, level);
+      assert.equal(node.categoryPath, parentPath ? parentPath + " > " + node.label : node.label);
+      assert.equal(ids.has(node.id), false, node.id);
+      ids.add(node.id);
+      levels[level - 1] += 1;
 
-test("creation category templates expose every fourth-level ecommerce category with stable code values", () => {
-  assert.equal(CREATION_CATEGORY_TEMPLATE_OPTIONS.length, 1578);
+      const selected = normalizeCreationIndustryTemplate("category:" + node.id);
+      if (node.isLeaf) {
+        leafLevels[level - 1] += 1;
+        assert.equal(selected.code, node.id);
+        assert.equal(selected.parentId, parentId);
+        assert.equal(selected.label, node.label);
+        assert.equal(selected.categoryPath, node.categoryPath);
+        assert.deepEqual(getCreationCategoryChildren(node.id), []);
+      } else {
+        assert.equal(selected.value, "general");
+        visit(node.id, node.categoryPath, level + 1);
+      }
+    }
+  }
 
-  const smartphone = normalizeCreationIndustryTemplate("category:C06-001-001-001");
-  assert.equal(smartphone.value, "category:C06-001-001-001");
-  assert.equal(smartphone.label, "智能手机");
-  assert.equal(smartphone.categoryPath, "数码电子 > 手机通讯 > 手机 > 智能手机");
-  assert.match(smartphone.promptInstruction, /Ecommerce category path: 数码电子 > 手机通讯 > 手机 > 智能手机/);
-  assert.match(smartphone.promptInstruction, /智能手机/);
-  assert.deepEqual(smartphone.rolePreset.slice(0, 3), ["hero", "benefit", "size-capacity-fit"]);
-
-  const ridingGoggles = normalizeCreationIndustryTemplate("category:C10-006-001-005");
-  assert.equal(ridingGoggles.value, "category:C10-006-001-005");
-  assert.equal(ridingGoggles.label, "骑行护目镜");
-  assert.equal(ridingGoggles.categoryPath, "汽车摩托 > 摩托车用品 > 摩托装备 > 骑行护目镜");
-  assert.match(ridingGoggles.promptInstruction, /Ecommerce category path: 汽车摩托 > 摩托车用品 > 摩托装备 > 骑行护目镜/);
-
-  assert.ok(CREATION_INDUSTRY_TEMPLATE_OPTIONS.length > CREATION_CATEGORY_TEMPLATE_OPTIONS.length);
+  assert.equal(getCreationCategoryChildren()[0].label, "鞋子");
+  visit("0");
+  assert.equal(ids.size, 7227);
+  assert.deepEqual(levels, [18, 175, 1620, 5414]);
+  assert.deepEqual(leafLevels, [0, 1, 899, 5414]);
 });
 
-test("creation category templates derive targeted prompt strategy for every fourth-level category", () => {
-  const smartphone = normalizeCreationIndustryTemplate("category:C06-001-001-001");
-  assert.deepEqual(smartphone.sceneHints.slice(0, 4), ["极简科技棚拍", "桌面办公", "通勤手持", "夜景拍摄场景"]);
-  assert.ok(smartphone.detailHints.includes("屏幕边框"));
-  assert.ok(smartphone.detailHints.includes("摄像头模组"));
-  assert.ok(smartphone.avoidHints.includes("不要伪造系统 UI"));
-  assert.match(smartphone.rolePromptInstructions.scene, /桌面办公|通勤手持|夜景拍摄/);
-  assert.match(smartphone.rolePromptInstructions["product-detail"], /屏幕边框|摄像头模组/);
-  assert.match(smartphone.rolePromptInstructions["size-capacity-fit"], /机身厚度|握持尺度/);
-  assert.match(smartphone.rolePromptInstructions["usage-suggestion"], /selling-point evidence|卖点证据/);
-
-  const representativeValues = [
-    "category:C02-002-003-001",
-    "category:C03-003-001-001",
-    "category:C04-002-001-001",
-    "category:C08-001-001-001",
-    "category:C09-003-003-001",
-    "category:C15-001-001-001",
-    "category:C16-001-001-001",
-  ];
-  const representativeTemplates = representativeValues.map(normalizeCreationIndustryTemplate);
-  assert.ok(representativeTemplates.every((template) => template.sceneHints.length > 0));
-  assert.ok(representativeTemplates.every((template) => template.detailHints.length > 0));
-  assert.ok(representativeTemplates.every((template) => template.avoidHints.length > 0));
-  assert.ok(representativeTemplates.every((template) => Object.keys(template.rolePromptInstructions).length > 0));
-
-  const bloodPressureMonitor = normalizeCreationIndustryTemplate("category:C15-001-001-001");
-  assert.match(bloodPressureMonitor.promptInstruction, /家庭健康检测|袖带|不要诊断疾病/);
-  assert.match(bloodPressureMonitor.rolePromptInstructions["usage-suggestion"], /佩戴袖带|读取数据/);
-  assert.match(bloodPressureMonitor.rolePromptInstructions["usage-suggestion"], /selling-point evidence|卖点证据/);
-
-  assert.ok(
-    CREATION_CATEGORY_TEMPLATE_OPTIONS.every(
-      (template) =>
-        template.sceneHints.length > 0 &&
-        template.detailHints.length > 0 &&
-        template.avoidHints.length > 0 &&
-        Object.keys(template.rolePromptInstructions).length > 0,
-    ),
-  );
-});
-
-test("creation category templates search by category code and every category level name", () => {
-  const smartphone = normalizeCreationIndustryTemplate("category:C06-001-001-001");
-
-  const byLevel4Name = searchCreationIndustryTemplates(smartphone.level4Name, { limit: 5, includeBase: false });
-  assert.equal(byLevel4Name[0].value, smartphone.value);
-
-  const byLevel3Name = searchCreationIndustryTemplates(smartphone.level3Name, { limit: 20, includeBase: false });
-  assert.ok(byLevel3Name.some((template) => template.value === smartphone.value));
-
-  const byLevel2Name = searchCreationIndustryTemplates(smartphone.level2Name, { limit: 60, includeBase: false });
-  assert.ok(byLevel2Name.some((template) => template.value === smartphone.value));
-  assert.ok(byLevel2Name.every((template) => template.level2Name === smartphone.level2Name));
-
-  const byLevel1Name = searchCreationIndustryTemplates(smartphone.level1Name, { limit: 120, includeBase: false });
-  assert.ok(byLevel1Name.some((template) => template.value === smartphone.value));
-  assert.ok(byLevel1Name.every((template) => template.level1Name === smartphone.level1Name));
-
-  const byCode = searchCreationIndustryTemplates(smartphone.code, { limit: 5, includeBase: false });
-  assert.equal(byCode.length, 1);
-  assert.equal(byCode[0].label, smartphone.label);
-
-  const byParentPath = searchCreationIndustryTemplates(`${smartphone.level1Name} ${smartphone.level2Name}`, {
-    limit: 60,
-    includeBase: false,
-  });
-  assert.ok(
-    byParentPath.some((template) => template.value === smartphone.value),
-    "combined parent category keywords should search across all category levels",
-  );
-});
-
-test("creation category template auto matching avoids duplicate fourth-level names without parent context", () => {
-  assert.equal(findCreationIndustryTemplateMatch("手套"), null);
-  assert.equal(findCreationIndustryTemplateMatch("苹果手机"), null);
-
-  const matched = findCreationIndustryTemplateMatch("医药健康 医疗器械 医用耗材 手套");
-  assert.equal(matched.template.value, "category:C15-001-004-002");
-  assert.equal(matched.template.categoryPath, "医药健康 > 医疗器械 > 医用耗材 > 手套");
-});
-
-test("creation category template auto matching requires unambiguous category context", () => {
-  assert.equal(findCreationIndustryTemplateMatch("Apple iPhone 苹果手机"), null);
-  assert.equal(findCreationIndustryTemplateMatch("手机"), null);
-
-  const directCode = findCreationIndustryTemplateMatch("C06-001-001-001");
-  assert.equal(directCode.template.value, "category:C06-001-001-001");
-
-  const fullPath = findCreationIndustryTemplateMatch("数码电子 手机通讯 手机 智能手机");
-  assert.equal(fullPath.template.value, "category:C06-001-001-001");
-});
-
-test("creation category product-name matching requires reliable category semantics", () => {
-  const hairband = findCreationIndustryTemplateProductNameMatch("发箍");
-  assert.equal(hairband.template.value, "category:C01-006-007-003");
-
-  assert.equal(findCreationIndustryTemplateProductNameMatch("长毛绒猫耳发箍"), null);
-  assert.equal(findCreationIndustryTemplateProductNameMatch("发箍收纳架"), null);
-  assert.equal(findCreationIndustryTemplateProductNameMatch("医用手套"), null);
-  assert.equal(findCreationIndustryTemplateProductNameMatch("吸盘"), null);
-  assert.equal(findCreationIndustryTemplateMatch("支架"), null);
-  assert.equal(findCreationIndustryTemplateProductNameMatch("支架"), null);
-  for (const productName of ["钢琴支架", "硬盘支架", "相机支架", "投影仪支架"]) {
-    assert.equal(findCreationIndustryTemplateProductNameMatch(productName), null);
+test("two, three and four-level leaves use the real SHEIN category ID and name", () => {
+  for (const [id, label, categoryPath] of [
+    ["6450", "怀表&挂表", "珠宝和手表 > 怀表&挂表"],
+    ["5644", "热水器配件", "家电产品 > 大家电 > 热水器配件"],
+    ["1748", "女士及踝靴和短靴", "鞋子 > 女士鞋子 > 女士时尚靴子 > 女士及踝靴和短靴"],
+  ]) {
+    const template = normalizeCreationIndustryTemplate(id);
+    assert.equal(template.value, "category:" + id);
+    assert.equal(template.label, label);
+    assert.equal(template.categoryPath, categoryPath);
+    assert.ok(template.promptInstruction.includes(categoryPath));
+    assert.ok(template.rolePreset.length > 0);
   }
 });
 
-test("motorcycle riding goggles category supports search and narrow automatic aliases", () => {
-  const byName = searchCreationIndustryTemplates("骑行护目镜", { limit: 5, includeBase: false });
-  assert.equal(byName[0].value, "category:C10-006-001-005");
+test("SHEIN sibling groups with the same name retain separate child lists", () => {
+  const duplicateGroups = getCreationCategoryChildren("4426").filter(({ label }) => label === "球拍运动配件");
+  assert.deepEqual(duplicateGroups.map(({ id }) => id), ["5540", "8817"]);
+  assert.ok(duplicateGroups.every(({ hasDuplicateName }) => hasDuplicateName));
+  for (const group of duplicateGroups) {
+    assert.equal(getCreationCategoryNode(group.id), group);
+    const children = getCreationCategoryChildren(group.id);
+    assert.ok(children.length > 0);
+    assert.ok(children.every(({ parentId }) => parentId === group.id));
+  }
+});
 
-  const byPath = searchCreationIndustryTemplates("汽车摩托 > 摩托车用品 > 摩托装备 > 骑行护目镜", {
-    limit: 5,
-    includeBase: false,
-  });
-  assert.equal(byPath[0].value, "category:C10-006-001-005");
+test("manual category search supports leaf labels, parent names, SHEIN paths and exact IDs", () => {
+  const options = { includeBase: false };
+  for (const term of ["口红", "美容&健康 / 化妆品 / 唇部 / 口红", "2047", "CATEGORY:2047"]) {
+    assert.equal(searchCreationIndustryTemplates(term, options)[0].value, "category:2047", term);
+  }
+  assert.deepEqual(searchCreationIndustryTemplates("2047", options).map(({ code }) => code), ["2047"]);
+  assert.deepEqual(searchCreationIndustryTemplates("3293", options), []);
+  assert.ok(searchCreationIndustryTemplates("唇部", options).some(({ code }) => code === "2047"));
+  assert.ok(searchCreationIndustryTemplates("美容&健康 > 化妆品", options).some(({ code }) => code === "2047"));
+  assert.equal(searchCreationIndustryTemplates("热水器配件", options)[0].value, "category:5644");
+  assert.equal(searchCreationIndustryTemplates("怀表&挂表", options)[0].value, "category:6450");
+});
 
-  const byCode = searchCreationIndustryTemplates("C10-006-001-005", { limit: 5, includeBase: false });
-  assert.equal(byCode.length, 1);
-  assert.equal(byCode[0].label, "骑行护目镜");
+test("previous catalogue IDs no longer resolve in the active catalogue", () => {
+  for (const oldCode of ["C06-001-001-001", "C10-006-001-005", "C15-001-004-002"]) {
+    assert.equal(normalizeCreationIndustryTemplate("category:" + oldCode).value, "general");
+    assert.deepEqual(searchCreationIndustryTemplates(oldCode, { includeBase: false }), []);
+    assert.equal(findCreationIndustryTemplateMatch(oldCode), null);
+  }
+});
 
-  const windGoggles = findCreationIndustryTemplateMatch("复古摩托车骑行风镜");
-  assert.equal(windGoggles.template.value, "category:C10-006-001-005");
+test("reference matching requires a clear SHEIN leaf identity", () => {
+  assert.equal(findCreationIndustryTemplateProductNameMatch("发箍")?.template.value, "category:1778");
+  assert.equal(findCreationIndustryTemplateMatch("6450")?.template.value, "category:6450");
+  assert.equal(findCreationIndustryTemplateMatch("珠宝和手表 怀表&挂表")?.template.value, "category:6450");
+  assert.equal(findCreationIndustryTemplateMatch("手机支架"), null);
+  assert.equal(findCreationIndustryTemplateMatch("运动&户外 / 骑行 / 自行车配件 / 手机支架")?.template.value, "category:5493");
+  for (const input of ["钢琴支架", "长毛绒猫耳发箍", "发箍收纳架", "1778", "货号 1778", "产品 56440", "苹果手机", "智能手机"]) {
+    assert.equal(findCreationIndustryTemplateProductNameMatch(input), null, input);
+  }
+});
 
-  const ridingGoggles = findCreationIndustryTemplateMatch("复古摩托车骑行护目镜");
-  assert.equal(ridingGoggles.template.value, "category:C10-006-001-005");
-
-  assert.equal(findCreationIndustryTemplateMatch("护目镜"), null);
+test("motorcycle goggle aliases use SHEIN's listed leaf", () => {
+  for (const term of ["15181", "摩托车护目镜", "汽车用品 / 摩托车及装备配件 / 摩托车防护配件 / 摩托车护目镜"]) {
+    assert.equal(searchCreationIndustryTemplates(term, { includeBase: false })[0].value, "category:15181", term);
+  }
+  assert.equal(findCreationIndustryTemplateMatch("复古摩托车骑行风镜")?.template.value, "category:15181");
+  assert.equal(findCreationIndustryTemplateMatch("复古摩托车骑行护目镜")?.template.value, "category:15181");
   assert.equal(findCreationIndustryTemplateMatch("复古风镜"), null);
+  assert.equal(findCreationIndustryTemplateMatch("护目镜"), null);
+  assert.equal(findCreationIndustryTemplateMatch("工具&家装 / 安防劳保 / 个人防护装备 / 护目镜")?.template.value, "category:7844");
 });
 
-test("representative fourth-level category templates expose inherited targeted prompt strategy fields", () => {
-  const representativeCategoryCodes = [
-    "category:C06-001-001-001", // 智能手机
-    "category:C15-001-001-001", // 血压计
-    "category:C02-002-003-001", // 口红
-    "category:C08-005-002-001", // 水饺
-    "category:C14-002-003-001", // 文件夹
-  ];
+test("all SHEIN templates have prompt guidance and category-appropriate role presets", () => {
+  const lipstick = normalizeCreationIndustryTemplate("2047");
+  assert.ok(lipstick.detailHints.includes("膏体切面"));
+  assert.match(lipstick.rolePromptInstructions["product-detail"], /lipstick bullet/);
+  const keyboard = normalizeCreationIndustryTemplate("2273");
+  assert.deepEqual(keyboard.rolePreset.slice(0, 3), ["hero", "benefit", "size-capacity-fit"]);
+  assert.ok(keyboard.avoidHints.includes("不要伪造系统 UI"));
+  const toyPhone = normalizeCreationIndustryTemplate("7551");
+  assert.equal(toyPhone.sceneHints.includes("夜景拍摄场景"), false);
 
-  for (const code of representativeCategoryCodes) {
-    const template = normalizeCreationIndustryTemplate(code);
-    assertTemplateHasInheritedPromptStrategy(template);
-  }
-});
-
-test("smartphone category template includes phone-specific prompt strategy terms", () => {
-  const smartphone = normalizeCreationIndustryTemplate("category:C06-001-001-001");
-  assertTemplateHasInheritedPromptStrategy(smartphone);
-
-  const promptStrategyText = JSON.stringify({
-    sceneHints: smartphone.sceneHints,
-    detailHints: smartphone.detailHints,
-    avoidHints: smartphone.avoidHints,
-    rolePromptInstructions: smartphone.rolePromptInstructions,
-  });
-  const phoneSpecificTerms = ["桌面办公", "通勤手持", "夜景拍摄", "屏幕边框", "摄像头模组", "不要伪造系统 UI"];
-  const matchedTerms = phoneSpecificTerms.filter((term) => promptStrategyText.includes(term));
-
-  assert.ok(
-    matchedTerms.length >= 4,
-    `smartphone prompt strategy should include at least 4 phone-specific terms, matched: ${matchedTerms.join(", ")}`,
-  );
-});
-
-test("every fourth-level category template exposes non-empty inherited prompt strategy", () => {
-  assert.equal(CREATION_CATEGORY_TEMPLATE_OPTIONS.length, 1578);
-
-  for (const templateOption of CREATION_CATEGORY_TEMPLATE_OPTIONS) {
-    const template = normalizeCreationIndustryTemplate(templateOption.value);
-    assertTemplateHasInheritedPromptStrategy(template);
+  for (const template of CREATION_CATEGORY_TEMPLATE_OPTIONS) {
+    for (const field of ["sceneHints", "detailHints", "avoidHints", "rolePreset"]) {
+      assert.ok(template[field].length > 0, template.value + " " + field);
+    }
+    assert.ok(Object.keys(template.rolePromptInstructions).length > 0, template.value);
   }
 });

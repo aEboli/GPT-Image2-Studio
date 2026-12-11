@@ -61,6 +61,8 @@
           portrait: "suite",
           ppt: "suite",
           "quick-suite": "suite",
+          "reference-suite": "suite",
+          "reference-suite-record": "archive",
           "article-illustration": "suite",
           gallery: "archive",
           "article-record": "archive",
@@ -111,6 +113,7 @@
       })();
     </script>
     <link rel="stylesheet" href="./styles.css?v=20261105-output-toggle-1" />
+    <link rel="stylesheet" href="./reference-suite.css?v=20261126-subject-replacement" />
   </head>
   <body>
     <div class="app-shell">
@@ -126,7 +129,7 @@
         <span class="topbar-reveal-icon" aria-hidden="true"></span>
       </button>
       <header class="topbar" id="globalTopbar">
-        <small class="app-version" aria-label="当前版本 v0.2.158">v0.2.158</small>
+        <small class="app-version" aria-label="当前版本 v0.2.159">v0.2.159</small>
         <div class="brand-cluster">
           <div class="brand-mark" aria-hidden="true">
             <span class="brand-mark-core"></span>
@@ -158,6 +161,7 @@
                     <a class="mega-menu-link" href="#image-edit" data-ui-i18n="menuImageEdit">图片编辑</a>
                     <a class="mega-menu-link" href="#quick-blend" data-ui-i18n="menuQuickBlend">快速溶图</a>
                     <a class="mega-menu-link" href="#creation" data-ui-i18n="menuCreation">套图模式</a>
+                    <a class="mega-menu-link" href="#reference-suite" data-ui-i18n="menuReferenceSuite">参考图生图</a>
                     <a class="mega-menu-link" href="#portrait" data-ui-i18n="menuPortrait">写真模式</a>
                     <a class="mega-menu-link" href="#article-illustration" data-ui-i18n="menuArticleIllustration">文章插图</a>
                     <a class="mega-menu-link" href="#ppt" data-ui-i18n="menuPpt">PPT生成</a>
@@ -195,6 +199,7 @@
                     <a class="mega-menu-link large" href="#gallery" data-ui-i18n="menuGallery">瀑布画廊</a>
                     <a class="mega-menu-link" href="#article-record" data-ui-i18n="menuArticleRecord">文章插图记录</a>
                     <a class="mega-menu-link" href="#creation-record" data-ui-i18n="menuCreationRecord">套图记录</a>
+                    <a class="mega-menu-link" href="#reference-suite-record" data-ui-i18n="menuReferenceSuiteRecord">参考图生图记录</a>
                     <a class="mega-menu-link" href="#portrait-record" data-ui-i18n="menuPortraitRecord">写真记录</a>
                     <a class="mega-menu-link" href="#ppt-record" data-ui-i18n="menuPptRecord">PPT记录</a>
                   </section>
@@ -222,6 +227,13 @@
               </div>
             </div>
           </div>
+          <button class="header-button workbench-task-trigger" id="openWorkbenchTasks" type="button" aria-haspopup="dialog" aria-controls="workbenchTasks" aria-expanded="false" aria-label="任务" title="任务">
+            <svg class="lucide lucide-list-checks" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M13 5h8m-8 7h8m-8 7h8M3 17l2 2 4-4M3 7l2 2 4-4" />
+            </svg>
+            <span data-ui-i18n="workbenchTasks">任务</span>
+            <span id="workbenchActiveCount" class="workbench-task-count" aria-hidden="true"></span>
+          </button>
         </nav>
 
         <button id="generationModeStatus" class="header-pill generation-mode-status" type="button" aria-label="当前生图调用模式：路由模式" title="当前生图调用模式：路由模式">
@@ -259,7 +271,7 @@
         </div>
       </header>
 
-      <main class="view-root">
+      <main class="view-root" tabindex="-1">
         <section class="view-panel studio-view" data-view-panel="studio">
           <div class="studio-grid">
             <section class="studio-panel settings-panel">
@@ -300,6 +312,7 @@
                   </label>
 
                   <div class="reference-grid hidden" id="referenceGrid"></div>
+                  <p class="prompt-draft-status" id="promptDraftStatus" role="status"></p>
                 </details>
 
                 <div class="field-group style-transfer-block hidden" id="styleTransferBlock" aria-live="polite">
@@ -624,6 +637,8 @@
                     <option value="pt">葡萄牙语</option>
                     <option value="nl">荷兰语</option>
                     <option value="pl">波兰语</option>
+                    <option value="uk">乌克兰语</option>
+                    <option value="ru">俄语</option>
                   </select>
                 </label>
                 <label class="compact-field reference-analysis-size-field">
@@ -771,6 +786,8 @@
                           <option value="pt">葡萄牙语</option>
                           <option value="nl">荷兰语</option>
                           <option value="pl">波兰语</option>
+                          <option value="uk">乌克兰语</option>
+                          <option value="ru">俄语</option>
                           <option value="custom">自定义语言</option>
                         </select>
                       </label>
@@ -1642,6 +1659,8 @@
                       <option value="pt">葡萄牙语</option>
                       <option value="nl">荷兰语</option>
                       <option value="pl">波兰语</option>
+                      <option value="uk">乌克兰语</option>
+                      <option value="ru">俄语</option>
                     </select>
                   </label>
 
@@ -1698,7 +1717,7 @@
                       <option value="package-list">显示清单</option>
                       <option value="dimensions">显示尺寸</option>
                       <option value="package-list-dimensions">显示清单和尺寸</option>
-                      <option value="white-effect-render">SKU 渲染效果白底图</option>
+                      <option value="white-effect-render">SKU 功能渲染图</option>
                     </select>
                   </label>
 
@@ -1735,6 +1754,10 @@
                       </label>
                       <div class="creation-marketing-batch-fields">
                         <label class="compact-field">
+                          <span>每套图片数量</span>
+                          <input id="creationMarketingBatchImageCountInput" type="number" min="0" max="20" value="18" inputmode="numeric" title="每张图片按一个图片类型规划" />
+                        </label>
+                        <label class="compact-field">
                           <span>方案数量</span>
                           <input id="creationMarketingBatchCountInput" type="number" min="1" max="50" value="1" inputmode="numeric" />
                         </label>
@@ -1769,7 +1792,7 @@
                           aria-expanded="false"
                           aria-controls="creationIndustryTemplatePopover"
                         >
-                          <strong id="creationIndustryTemplateCurrent">未选择四级类目</strong>
+                          <strong id="creationIndustryTemplateCurrent">未选择类目</strong>
                         </button>
                       </div>
                       <label class="creation-template-search-field">
@@ -1887,6 +1910,106 @@
           </div>
         </section>
 
+        <section class="view-panel creation-view rs-view hidden" data-view-panel="reference-suite">
+          <div class="creation-workspace">
+            <section class="studio-panel creation-settings-panel">
+              <form class="creation-form" id="referenceSuiteForm">
+                <div class="panel-title between">
+                  <h2>参考图生图</h2>
+                  <button class="toolbar-button" type="button" data-clear-all>清空全部</button>
+                </div>
+                <div class="creation-reference-block" data-upload="designs">
+                  <div class="field-head">
+                    <strong>参考图</strong>
+                    <div class="creation-reference-head-actions">
+                      <button class="inline-button creation-reference-reset-button" type="button" data-clear-group aria-label="清空参考图" disabled>清空</button>
+                      <small>0 / 20</small>
+                    </div>
+                  </div>
+                  <ol class="reference-grid rs-files" aria-label="参考图">
+                    <li class="rs-picker">
+                      <label class="reference-dropzone creation-reference-dropzone" title="添加参考图">
+                        <input type="file" name="designs" aria-label="添加参考图" accept="image/jpeg,image/png,image/webp" multiple />
+                        <span class="rs-plus" aria-hidden="true">+</span><span>添加参考图</span>
+                      </label>
+                    </li>
+                  </ol>
+                </div>
+                <div class="creation-reference-block" data-upload="subjects">
+                  <div class="field-head">
+                    <strong>主体图片</strong>
+                    <div class="creation-reference-head-actions">
+                      <button class="inline-button creation-reference-reset-button" type="button" data-clear-group aria-label="清空主体图片" disabled>清空</button>
+                      <small>0 / 6</small>
+                    </div>
+                  </div>
+                  <p class="rs-group-hint">可添加同一主体的正面、侧面和细节照</p>
+                  <ol class="reference-grid rs-files" aria-label="主体图片">
+                    <li class="rs-picker">
+                      <label class="reference-dropzone creation-reference-dropzone" title="添加主体图片">
+                        <input type="file" name="subjects" aria-label="添加主体图片" accept="image/jpeg,image/png,image/webp" multiple />
+                        <span class="rs-plus" aria-hidden="true">+</span><span>添加主体图片</span>
+                      </label>
+                    </li>
+                  </ol>
+                </div>
+                <div class="rs-parameters">
+                  <div class="rs-field-head">
+                    <strong>生成参数</strong>
+                    <button class="inline-button creation-reference-reset-button" type="button" data-reset-params>恢复默认</button>
+                  </div>
+                  <div class="creation-control-row">
+                    <label class="compact-field"><span>目标语言</span><select name="targetLanguage"></select></label>
+                    <label class="compact-field"><span>输出格式</span><select name="format"></select></label>
+                    <label class="compact-field"><span>比例</span><select name="ratio"></select></label>
+                    <label class="compact-field"><span>分辨率</span><select name="size"></select></label>
+                  </div>
+                </div>
+                <details class="rs-facts">
+                  <summary>主体补充数据 <span>选填</span></summary>
+                  <div class="compact-field">
+                    <textarea id="referenceSuiteFacts" name="facts" rows="2" aria-label="主体补充数据" placeholder="例如：杯高 12.7 cm（5 in）"></textarea>
+                    <button class="inline-button creation-reference-reset-button" type="button" data-clear-facts aria-label="清空主体补充数据" disabled>清空</button>
+                  </div>
+                </details>
+                <div class="rs-submit-row">
+                  <button class="generate-button" type="submit" aria-describedby="referenceSuiteSubmitHint" disabled>开始生成</button>
+                  <p class="rs-submit-hint" id="referenceSuiteSubmitHint">请添加参考图和主体图片</p>
+                  <p class="ppt-feedback rs-feedback" role="status"></p>
+                </div>
+              </form>
+            </section>
+            <section class="studio-panel creation-output-panel">
+              <div class="panel-title between"><h2>结果预览</h2><a class="toolbar-button" href="#reference-suite-record">查看记录</a></div>
+              <div class="rs-results" id="referenceSuiteResults">
+                <div class="preview-canvas rs-empty-preview">
+                  <div class="preview-placeholder">
+                    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" />
+                      <circle cx="13" cy="7" r="1" fill="currentColor" /><rect x="8" y="2" width="14" height="14" rx="2" />
+                    </svg>
+                    <span>尚无生成结果</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+        <section class="view-panel rs-view hidden" data-view-panel="reference-suite-record">
+          <section class="studio-panel asset-workspace">
+            <header class="asset-page-head">
+              <div class="asset-title-row">
+                <div class="asset-title-block"><h2>参考图生图记录</h2></div>
+                <a class="toolbar-button asset-primary-action" href="#reference-suite">去生成</a>
+              </div>
+              <nav class="asset-view-nav" aria-label="资产视图"><a href="#gallery">瀑布画廊</a><a href="#article-record">文章插图</a><a href="#creation-record">套图</a><a href="#reference-suite-record" aria-current="page">参考图生图</a><a href="#portrait-record">写真</a><a href="#ppt-record">PPT</a></nav>
+            </header>
+            <div class="rs-record-layout">
+              <div class="creation-set-list creation-record-list" id="referenceSuiteSets"></div>
+              <div class="rs-record-detail" id="referenceSuiteDetail"></div>
+            </div>
+          </section>
+        </section>
         <section class="view-panel portrait-view hidden" data-view-panel="portrait">
           <div class="portrait-workspace">
             <section class="studio-panel portrait-settings-panel">
@@ -2380,7 +2503,7 @@
                 <label class="reference-dropzone" id="quickSuiteDropzone">
                   <input id="quickSuiteImagesInput" type="file" accept="image/*" multiple />
                   <div class="reference-icon" aria-hidden="true"></div>
-                  <span id="quickSuiteImageSummary">拖入白底商品图</span>
+                  <span id="quickSuiteImageSummary">拖入商品主体图</span>
                 </label>
 
                 <label class="compact-field">
@@ -2457,6 +2580,8 @@
                       <option value="pt">葡萄牙语</option>
                       <option value="nl">荷兰语</option>
                       <option value="pl">波兰语</option>
+                      <option value="uk">乌克兰语</option>
+                      <option value="ru">俄语</option>
                     </select>
                   </label>
                 </div>
@@ -2506,6 +2631,7 @@
                 <a href="#gallery" aria-current="page">瀑布画廊</a>
                 <a href="#article-record">文章插图</a>
                 <a href="#creation-record">套图</a>
+                <a href="#reference-suite-record">参考图生图</a>
                 <a href="#portrait-record">写真</a>
                 <a href="#ppt-record">PPT</a>
               </nav>
@@ -2639,7 +2765,7 @@
                 </div>
               </div>
               <nav class="asset-view-nav" aria-label="资产视图">
-                <a href="#gallery">瀑布画廊</a><a href="#article-record" aria-current="page">文章插图</a><a href="#creation-record">套图</a><a href="#portrait-record">写真</a><a href="#ppt-record">PPT</a>
+                <a href="#gallery">瀑布画廊</a><a href="#article-record" aria-current="page">文章插图</a><a href="#creation-record">套图</a><a href="#reference-suite-record">参考图生图</a><a href="#portrait-record">写真</a><a href="#ppt-record">PPT</a>
               </nav>
               <div class="asset-context-row creation-record-filter-bar asset-record-filter-bar">
                 <label class="creation-record-search">
@@ -2755,7 +2881,7 @@
                   </details>
                 </div>
               </div>
-              <nav class="asset-view-nav" aria-label="资产视图"><a href="#gallery">瀑布画廊</a><a href="#article-record">文章插图</a><a href="#creation-record" aria-current="page">套图</a><a href="#portrait-record">写真</a><a href="#ppt-record">PPT</a></nav>
+              <nav class="asset-view-nav" aria-label="资产视图"><a href="#gallery">瀑布画廊</a><a href="#article-record">文章插图</a><a href="#creation-record" aria-current="page">套图</a><a href="#reference-suite-record">参考图生图</a><a href="#portrait-record">写真</a><a href="#ppt-record">PPT</a></nav>
               <div class="asset-context-row creation-record-filter-bar">
                 <label class="creation-record-search"><span>搜索</span><input id="creationRecordSearchInput" type="search" placeholder="商品、场景、语言" autocomplete="off" /></label>
                 <div class="creation-record-time-filters" id="creationRecordTimeFilters" role="group" aria-label="套图记录筛选"></div>
@@ -2821,7 +2947,7 @@
                   </details>
                 </div>
               </div>
-              <nav class="asset-view-nav" aria-label="资产视图"><a href="#gallery">瀑布画廊</a><a href="#article-record">文章插图</a><a href="#creation-record">套图</a><a href="#portrait-record" aria-current="page">写真</a><a href="#ppt-record">PPT</a></nav>
+              <nav class="asset-view-nav" aria-label="资产视图"><a href="#gallery">瀑布画廊</a><a href="#article-record">文章插图</a><a href="#creation-record">套图</a><a href="#reference-suite-record">参考图生图</a><a href="#portrait-record" aria-current="page">写真</a><a href="#ppt-record">PPT</a></nav>
               <div class="asset-context-row creation-record-filter-bar asset-record-filter-bar">
                 <label class="creation-record-search"><span>搜索</span><input id="portraitRecordSearchInput" type="search" placeholder="人物、风格、提示词" autocomplete="off" /></label>
                 <div class="creation-record-time-filters asset-record-time-filters" id="portraitRecordTimeFilters" role="group" aria-label="写真记录时间筛选"></div>
@@ -2855,7 +2981,7 @@
                   <button class="toolbar-button danger" id="pptRecordDeleteSelectedButton" type="button" disabled>删除选中</button>
                 </div>
               </div>
-              <nav class="asset-view-nav" aria-label="资产视图"><a href="#gallery">瀑布画廊</a><a href="#article-record">文章插图</a><a href="#creation-record">套图</a><a href="#portrait-record">写真</a><a href="#ppt-record" aria-current="page">PPT</a></nav>
+              <nav class="asset-view-nav" aria-label="资产视图"><a href="#gallery">瀑布画廊</a><a href="#article-record">文章插图</a><a href="#creation-record">套图</a><a href="#reference-suite-record">参考图生图</a><a href="#portrait-record">写真</a><a href="#ppt-record" aria-current="page">PPT</a></nav>
               <div class="asset-context-row creation-record-filter-bar asset-record-filter-bar">
                 <div class="creation-record-time-filters asset-record-time-filters" id="pptRecordTimeFilters" role="group" aria-label="PPT 记录时间筛选"></div>
                 <label class="creation-record-date asset-record-date"><span>日期</span><input id="pptRecordDateInput" type="date" aria-label="按创建日期筛选 PPT 记录" /></label>
@@ -3201,6 +3327,32 @@
       </div>
     </aside>
 
+    <aside class="prompt-agent-modal hidden" id="workbenchTasks" aria-hidden="true" inert>
+      <div class="prompt-agent-backdrop" data-task-close></div>
+      <div class="prompt-agent-dialog workbench-task-panel" role="dialog" aria-modal="true" aria-labelledby="workbenchTasksTitle" tabindex="-1">
+        <div class="workbench-task-header">
+          <h2 id="workbenchTasksTitle" data-ui-i18n="workbenchTasks">任务</h2>
+          <button class="header-button" id="closeWorkbenchTasks" type="button" data-task-close data-ui-i18n="close">关闭</button>
+        </div>
+        <div class="workbench-task-notice">
+          <p id="workbenchTaskFeedback" role="status"></p>
+          <button class="header-button hidden" id="workbenchTaskRefresh" type="button">刷新</button>
+          <button class="header-button hidden" id="workbenchTaskSource" type="button">打开来源页</button>
+        </div>
+        <ul class="workbench-task-list" id="workbenchTaskList"></ul>
+        <template id="workbenchTaskRow">
+          <li>
+            <button class="workbench-task-row" type="button">
+              <span data-task-title></span>
+              <time data-task-time></time>
+              <span class="workbench-task-state" data-task-state></span>
+              <span data-task-progress></span>
+            </button>
+          </li>
+        </template>
+      </div>
+    </aside>
+
     <aside class="prompt-agent-modal hidden" id="promptAgentModal" aria-hidden="true">
       <div class="prompt-agent-backdrop" id="promptAgentBackdrop"></div>
       <div class="prompt-agent-dialog" role="dialog" aria-modal="true" aria-label="图片提示词分析">
@@ -3308,10 +3460,10 @@
 
     <aside class="config-drawer" id="configDrawer" aria-hidden="true" inert>
       <div class="drawer-backdrop" id="closeConfigBackdrop"></div>
-      <div class="drawer-panel config-panel">
+      <div class="drawer-panel config-panel" role="dialog" aria-modal="true" aria-labelledby="configDrawerTitle" tabindex="-1">
         <div class="drawer-head">
           <div>
-            <h2 data-ui-i18n="configTitle">连接配置</h2>
+            <h2 id="configDrawerTitle" data-ui-i18n="configTitle">连接配置</h2>
           </div>
           <div class="drawer-head-actions config-actions-row">
             <div class="config-language-switch" role="group" aria-label="切换界面语言" data-ui-i18n-aria-label="languageSwitch">
@@ -3877,6 +4029,6 @@
 
     <div class="app-tooltip" id="appTooltip" role="tooltip" popover="manual"></div>
 
-    <script type="module" src="./app.js?v=20261106-output-no-hints-1"></script>
+    <script type="module" src="./app.js?v=20261210-record-paging"></script>
   </body>
 </html>

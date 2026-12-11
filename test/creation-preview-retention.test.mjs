@@ -173,5 +173,5 @@ test("a failed manual repair refreshes the persisted set before it clears the lo
   const repairEnd = app.indexOf("\nfunction normalizePortraitItemForView", repairStart);
 
   assert.ok(repairStart >= 0 && repairEnd > repairStart, "manual repair handler missing");
-  assert.equal(app.slice(repairStart, repairEnd).includes("await loadCreationSets();"), true);
+  assert.equal(app.slice(repairStart, repairEnd).includes("await refreshSavedCreationSet();"), true);
 });

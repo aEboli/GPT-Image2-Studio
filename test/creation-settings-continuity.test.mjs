@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { buildCreationSkuSubjectsForPayload } from "../lib/creation-sku-subjects.mjs";
-import { createCreationMarketingBatchState, normalizeCreationMarketingBatchSchemeCount, normalizeCreationMarketingBatchCopies } from "../lib/creation-marketing-batch.mjs";
+import { getGenerationReferenceFileForRequest } from "../lib/generation-client.mjs";
+import { createCreationMarketingBatchState, normalizeCreationMarketingBatchImageCount, normalizeCreationMarketingBatchSchemeCount, normalizeCreationMarketingBatchCopies } from "../lib/creation-marketing-batch.mjs";
 
 const app = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
 function source(name) {
@@ -33,7 +34,7 @@ function harness({ applied = true, dirty = false, running = false } = {}) {
       creationProductNameInput: { value: "加热手套" }, creationProductDescriptionInput: { value: "用户补充说明" },
       creationIndustryTemplateInput: { value: "general" }, creationReasoningEffortInput: { value: "high" },
       creationSkuGenerationEnabledInput: { checked: true }, creationOutputFormatInput: { value: "png" }, creationQualityInput: { value: "high" },
-      creationMarketingBatchCountInput: { value: "1" }, creationMarketingBatchCopiesInput: { value: "1" },
+      creationMarketingBatchImageCountInput: { value: "18" }, creationMarketingBatchCountInput: { value: "1" }, creationMarketingBatchCopiesInput: { value: "1" },
     },
     CREATION_REFERENCE_ROLE_OPTIONS: ["product", "reference-product", "feature"].map((value) => ({ value })),
     creationReferenceAnalysisRequestToken: 1,
@@ -48,7 +49,7 @@ function harness({ applied = true, dirty = false, running = false } = {}) {
     syncCreationSkuGenerationControl() {},
     getFrozenCreationEffectivePlan: () => scope.state.creation.effectivePlan,
     getFrozenCreationPlatformPayload: () => ({ values: { platformSetOverrides: {} } }),
-    getCreationSelectedLanguage: () => ({ value: "en" }), getCreationSelectedRoles: () => ["hero"],
+    getCreationSelectedLanguage: () => ({ value: "en" }), getCreationSelectedRoles: () => ["hero"], getCreationSelectedImageCount: () => 18,
     getCreationSelectedDimensionUnitMode: () => "both", getCreationPlanPreviewImageCount: () => 18,
     isCreationInfographicRebuildRequired: () => false,
     getSelectedReasoningEffort: (input) => input.value,
@@ -59,9 +60,9 @@ function harness({ applied = true, dirty = false, running = false } = {}) {
     getCreationSelectedSkuGenerationRule: () => ({ value: "color" }), appendFrozenCreationPlatformPayload() {},
     resolveCreationSelectedRolesSubmission: () => ({ imageCount: 18, selectedRoles: ["hero"] }),
     isCreationAiMarketingEnabled: () => true,
-    ensureCreationReferenceGenerationFilesReady: async () => {}, getCreationReferenceGenerationFile: (item) => item.file,
+    getGenerationReferenceFileForRequest,
     appendCurrentConfigToFormData() {}, normalizeOutputFormat: (value) => value, getSelectedImageQuality: (input) => input.value,
-    normalizeCreationMarketingBatchSchemeCount, normalizeCreationMarketingBatchCopies, createCreationMarketingBatchState,
+    normalizeCreationMarketingBatchImageCount, normalizeCreationMarketingBatchSchemeCount, normalizeCreationMarketingBatchCopies, createCreationMarketingBatchState,
     waitForPendingCreationPlanPreview: async () => {},
     async runCreationMarketingBatch({ state, generatePlan, enqueuePlan }) {
       const scheme = state.schemes[0];
@@ -78,7 +79,7 @@ function harness({ applied = true, dirty = false, running = false } = {}) {
     compactErrorMessage: (message) => message, showError(message) { calls.errors.push(message); },
   };
   vm.createContext(scope);
-  for (const name of ["invalidateCreationReferenceAnalysisRequest", "markCreationReferenceAnalysisDirty", "resetCreationDraftPreview", "updateCreationReferenceRole", "buildCreationPlanPreviewFormData", "buildCreationMarketingBatchRequestFormData", "cloneCreationMarketingBatchFormData", "runCreationMarketingBatchGeneration"]) {
+  for (const name of ["invalidateCreationReferenceAnalysisRequest", "markCreationReferenceAnalysisDirty", "resetCreationDraftPreview", "updateCreationReferenceRole", "buildCreationPlanPreviewFormData", "ensureCreationReferenceGenerationFilesReady", "buildCreationMarketingBatchRequestFormData", "cloneCreationMarketingBatchFormData", "runCreationMarketingBatchGeneration"]) {
     vm.runInContext(source(name), scope);
   }
   return { scope, calls, analysis };

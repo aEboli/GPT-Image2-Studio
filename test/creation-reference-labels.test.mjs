@@ -727,6 +727,24 @@ test("creation reference scheduling uses stable indexes for reordered coverage a
   assert.deepEqual(skuSelection, images);
 });
 
+test("creation item coverage does not select another upload with the same name", () => {
+  const images = [
+    { filename: "primary.png", referenceIndex: 1 },
+    { filename: "detail.png", referenceIndex: 2 },
+    { filename: "detail.png", referenceIndex: 3 },
+  ];
+  const roles = [
+    { index: 1, filename: "primary.png", role: "product" },
+    { index: 2, filename: "detail.png", role: "feature" },
+    { index: 3, filename: "detail.png", role: "material" },
+  ];
+  const item = {
+    role: "scene",
+    contentAssignment: { kind: "scene", referenceSources: [{ index: 3, filename: "detail.png" }] },
+  };
+  assert.deepEqual(buildCreationItemReferenceImages(item, images, roles), [images[0], images[2]]);
+});
+
 test("creation coverage normalization retains reference indexes from browser payloads", () => {
   const normalized = normalizeCreationCoverageFields({
     coverageSources: [
