@@ -165,7 +165,7 @@ test("late key evidence suggests a flexible earlier slot and honors protected po
   assert.deepEqual(codes(plan), []);
 });
 
-test("the current agent retries then excludes an unsupported comparison while keeping a valid slot", async () => {
+test("the current agent keeps both slots and reports an unsupported comparison", async () => {
   const input = { platform: "universal", productName: "便携杯", productDescription: "杯盖可拆卸", targetLanguage: "zh-CN",
     imageCount: 2, analysisValidated: true, skuGenerationEnabled: false,
     referenceImageRoles: [{ index: 1, role: "reference-product" }], productInsights: { confirmed_facts: [
@@ -190,10 +190,10 @@ test("the current agent retries then excludes an unsupported comparison while ke
       assert.ok(context.repair_request.issues.some(({ code }) => code === "unsupported-functional-render"));
       return Response.json({ output_text: JSON.stringify({ suite_strategy, items: [rejected] }) });
     } });
-  assert.equal(calls, 3);
-  assert.equal(plan.imageCount, 1);
-  assert.deepEqual(plan.items.map(({ itemId }) => itemId), ["hero"]);
-  assert.deepEqual(plan.marketingPlan.validation.removedItems.map(({ itemId, sourceIndex }) => [itemId, sourceIndex]), [["proof", 2]]);
+  assert.equal(calls, 1);
+  assert.equal(plan.imageCount, 2);
+  assert.deepEqual(plan.items.map(({ itemId }) => itemId), ["hero", "proof"]);
+  assert.ok(plan.marketingPlan.quality.issues.some(({ code }) => code === "unsupported-functional-render"));
 });
 
 test("an editable repeat is repairable but protected and historical images keep their positions", () => {

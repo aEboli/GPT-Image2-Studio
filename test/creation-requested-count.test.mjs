@@ -47,7 +47,7 @@ async function createCountHarness({ selectedCount = 20, aiMarketing = true, plat
     appendCurrentConfigToFormData() {},
   };
   vm.createContext(scope);
-  vm.runInContext(["hydrateCreationEffectivePlan", "buildCreationPlanPreviewFormData", "buildCreationFormData"].map(source).join("\n"), scope);
+  vm.runInContext(["hydrateCreationEffectivePlan", "appendCreationCarouselTextPolicy", "buildCreationPlanPreviewFormData", "buildCreationFormData"].map(source).join("\n"), scope);
   return { scope, app };
 }
 

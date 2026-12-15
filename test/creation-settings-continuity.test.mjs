@@ -79,7 +79,7 @@ function harness({ applied = true, dirty = false, running = false } = {}) {
     compactErrorMessage: (message) => message, showError(message) { calls.errors.push(message); },
   };
   vm.createContext(scope);
-  for (const name of ["invalidateCreationReferenceAnalysisRequest", "markCreationReferenceAnalysisDirty", "resetCreationDraftPreview", "updateCreationReferenceRole", "buildCreationPlanPreviewFormData", "ensureCreationReferenceGenerationFilesReady", "buildCreationMarketingBatchRequestFormData", "cloneCreationMarketingBatchFormData", "runCreationMarketingBatchGeneration"]) {
+  for (const name of ["invalidateCreationReferenceAnalysisRequest", "markCreationReferenceAnalysisDirty", "resetCreationDraftPreview", "updateCreationReferenceRole", "appendCreationCarouselTextPolicy", "buildCreationPlanPreviewFormData", "ensureCreationReferenceGenerationFilesReady", "buildCreationMarketingBatchRequestFormData", "cloneCreationMarketingBatchFormData", "runCreationMarketingBatchGeneration"]) {
     vm.runInContext(source(name), scope);
   }
   return { scope, calls, analysis };

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { applyCreationPlanEvidenceRequirements, buildCreationPlan, buildCreationSubmittedPlan } from "../lib/creation-planner.mjs";
-import { getCreationIncompleteItems, shouldAutoRepairCreationSet } from "../lib/creation-auto-repair.mjs";
-import { selectCreationRepairItems } from "../lib/creation-repair.mjs";
+
+
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { getCreationItemEvidenceRequirement } from "../lib/creation-item-requirements.mjs";
@@ -73,95 +73,26 @@ test("package image requires an actual included-item list", () => {
   }), null);
 });
 
-test("a bare product name blocks both size roles and the variant role", () => {
-  const plan = buildCreationPlan({ ...BASE, productDescription: "", sellingPoints: [] });
-  const titles = blockedTitles(plan);
-  assert.deepEqual(titles.sort(), ["到手清单/配件图", "多款式/SKU选择图", "参数规格图", "尺寸容量适配图"].sort());
-  for (const item of carousel(plan)) {
-    if (!item.evidenceBlocked) continue;
-    assert.equal(typeof item.evidenceRequirement?.message, "string");
-    assert.equal(item.evidenceRequirement.message.length > 0, true);
-  }
-  assert.equal(plan.warnings.some((warning) => warning.code === "item-missing-evidence"), true);
+test("template planning retains all requested images with only a product name", () => {
+  const plan = buildCreationPlan({ ...BASE });
+  assert.equal(carousel(plan).length, 18);
+  assert.deepEqual(blockedTitles(plan), []);
+  assert.ok(carousel(plan).every((item) => item.prompt));
 });
 
-test("supplying specification and variant data clears every block", () => {
-  const plan = buildCreationPlan({
-    ...BASE,
-    productDescription: "米色和黑色两种颜色可选",
-    sellingPoints: ["颜色：米色 / 黑色"],
-    dimensionSpecs: "Length 10cm; Width 8cm",
-  });
-  assert.deepEqual(blockedTitles(plan), ["到手清单/配件图"]);
-  assert.equal(plan.warnings.some((warning) => warning.code === "item-missing-evidence"), true);
-});
-
-test("two sourced SKU subjects unlock variants even when individual SKU generation is off", () => {
-  const plan = buildCreationPlan({
-    ...BASE,
-    productDescription: "",
-    sellingPoints: [],
-    dimensionSpecs: "Length 10cm",
-    skuSubjects: [
-      { id: "beige", title: "Beige", filenames: ["beige.png"], colorNames: ["beige"] },
-      { id: "black", title: "Black", filenames: ["black.png"], colorNames: ["black"] },
-    ],
-    skuGenerationEnabled: false,
-  });
-  assert.deepEqual(blockedTitles(plan), ["到手清单/配件图"]);
-});
-
-test("one sourced SKU takes precedence over generic mentions of other colors", () => {
-  for (const skuSubjects of [
-    [{ id: "khaki", filenames: ["gloves.png"], colorNames: ["khaki gray"], note: "一双手套，左右各一只" }],
-    [
-      { id: "front", filenames: ["front.png"], colorNames: ["khaki gray"] },
-      { id: "back", filenames: ["back.png"], colorNames: ["gray khaki"] },
-    ],
-    [
-      { id: "first", filenames: ["same.png"], colorNames: ["khaki"] },
-      { id: "second", filenames: ["same.png"], colorNames: ["black"] },
-    ],
-  ]) {
-    const plan = buildCreationPlan({ ...BASE, productDescription: "颜色：卡其色 / 黑色", skuSubjects: JSON.stringify(skuSubjects) });
-    assert.equal(carousel(plan).find((item) => item.role === "series-showcase").evidenceBlocked, true);
-  }
-});
-
-test("one color, compound product colors, universal size, and batteries are not variant or size evidence", () => {
-  for (const productDescription of ["卡其色", "black and gray palm panel", "仅一种颜色：卡其色", "3000mAh 65°C 3档 均码", "颜色：米色"]) {
-    const plan = buildCreationPlan({ ...BASE, productDescription });
-    assert.equal(carousel(plan).find((item) => item.role === "series-showcase").evidenceBlocked, true, productDescription);
-    assert.equal(carousel(plan).find((item) => item.role === "size-capacity-fit").evidenceBlocked, true, productDescription);
-  }
-});
-
-test("a dimension reference role alone never unlocks size images but readable values do", () => {
-  for (const [note, blocked] of [["均码，展示尺寸", true], ["Length 20cm; Width 10cm", false]]) {
-    const plan = buildCreationPlan({ ...BASE, referenceImageRoles: [{ filename: "size.png", role: "dimensions", note }] });
-    assert.equal(carousel(plan).find((item) => item.role === "size-capacity-fit").evidenceBlocked, blocked);
-    assert.equal(carousel(plan).find((item) => item.role === "spec-table").evidenceBlocked, blocked);
-  }
-});
-
-test("removing evidence flags from a frozen plan cannot bypass generation gates", () => {
-  const plan = buildCreationPlan({ ...BASE, dimensionSpecs: "", skuSubjects: [] });
-  for (const item of plan.items) {
-    item.evidenceBlocked = false;
-    item.evidenceRequirement = null;
-  }
+test("frozen submission and repair clear legacy evidence blocks", () => {
+  const plan = buildCreationPlan({ ...BASE });
+  const item = plan.items.find(({ role }) => role === "size-capacity-fit");
+  Object.assign(item, { enabled: false, evidenceBlocked: true, evidenceRequirement: { code: "specifications" } });
   const submitted = buildCreationSubmittedPlan({ effectivePlan: JSON.stringify(plan) });
-  assert.deepEqual(blockedTitles(submitted).sort(), ["到手清单/配件图", "多款式/SKU选择图", "参数规格图", "尺寸容量适配图"].sort());
-});
-
-test("evidence requirements are recalculated for saved repair plans", () => {
-  const plan = applyCreationPlanEvidenceRequirements({
-    dimensionSpecs: "", skuSubjects: [], items: [{ itemId: "size", role: "size-capacity-fit", prompt: "invent 20cm", evidenceBlocked: false }],
-  });
-  assert.equal(plan.items[0].evidenceBlocked, true);
-  assert.deepEqual(getCreationIncompleteItems(plan), []);
-  assert.deepEqual(selectCreationRepairItems(plan, { scope: "incomplete" }), []);
-  assert.equal(shouldAutoRepairCreationSet({ set: plan, generationScope: "full", canRepair: true }), false);
+  const repaired = applyCreationPlanEvidenceRequirements(plan);
+  for (const candidate of [submitted, repaired]) {
+    assert.deepEqual(blockedTitles(candidate), []);
+    const restored = candidate.items.find(({ itemId }) => itemId === item.itemId);
+    assert.equal(restored.enabled, true);
+    assert.equal(restored.prompt, item.prompt);
+    assert.equal(restored.evidenceRequirement, null);
+  }
 });
 
 test("browser normalization keeps evidence flags and excluded work stays out of progress", async () => {

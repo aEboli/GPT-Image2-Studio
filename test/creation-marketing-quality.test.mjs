@@ -265,10 +265,10 @@ test("German fusion reports incomplete coverage without disabling the frame", ()
     evidenceRequirement: { code: "duplicate-task", message: "画面任务重复" } });
   legacy.marketingPlan.quality.blockedItemIds.push(other.itemId);
   const mixed = buildCreationSubmittedPlan({ effectivePlan: legacy });
-  assert.deepEqual(mixed.marketingPlan.quality.blockedItemIds, [other.itemId]);
-  assert.equal(mixed.marketingPlan.validation.pendingCount, 1);
-  assert.equal(mixed.items.find(({ itemId }) => itemId === other.itemId).evidenceRequirement.code, "duplicate-task");
-  assert.equal(mixed.imageCount, 3);
+  assert.deepEqual(mixed.marketingPlan.quality.blockedItemIds, []);
+  assert.equal(mixed.marketingPlan.validation.pendingCount, 0);
+  assert.equal(mixed.items.find(({ itemId }) => itemId === other.itemId).evidenceRequirement, null);
+  assert.equal(mixed.imageCount, 4);
 
   assignment.creativeBrief.focus_fact_id = "heat";
   assignment.factIds.push("riding");

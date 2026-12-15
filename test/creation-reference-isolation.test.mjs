@@ -186,7 +186,7 @@ test("edited product information keeps reference facts in the planning payload a
     resolveCreationSelectedRolesSubmission: () => ({ imageCount: 1, selectedRoles: [] }),
     isCreationAiMarketingEnabled: () => true,
   });
-  vm.runInContext(functionSource("buildCreationPlanPreviewFormData"), scope);
+  vm.runInContext([functionSource("appendCreationCarouselTextPolicy"), functionSource("buildCreationPlanPreviewFormData")].join("\n"), scope);
   const body = scope.buildCreationPlanPreviewFormData();
   assert.equal(body.get("productName"), "新商品名称");
   assert.equal(body.get("productDescription"), "新商品描述");

@@ -79,6 +79,35 @@ const modelResponse = (value) => new Response(JSON.stringify({ output_text: JSON
 function contents(body) { return body.input.flatMap(({ content }) => content); }
 function planningContext(body) { return JSON.parse(contents(body).find(({ text }) => text?.startsWith('{"planning_contract_version"')).text); }
 
+test("twenty described shots retain their positions with no matching fact IDs", async () => {
+  const proposed = draft(20);
+  for (const [index, item] of proposed.items.entries()) {
+    if (index === 2) continue;
+    item.fact_ids = index % 2 ? [] : ["unmapped"];
+  }
+  const plan = await requestCreationMarketingCarouselPlan({
+    input: { ...input, imageCount: 20 }, referenceImages: references, config,
+    fetchImpl: async () => modelResponse(proposed),
+  });
+  assert.equal(plan.imageCount, 20);
+  assert.deepEqual(plan.marketingPlan.validation.removedItems, []);
+  assert.deepEqual(plan.items.map(({ marketingAssignment }) => marketingAssignment.sourceIndex), Array.from({ length: 20 }, (_, index) => index + 1));
+  assert.match(plan.items[1].prompt, /上方俯拍操作步骤/);
+  assert.deepEqual(plan.items[0].marketingAssignment.factIds, []);
+});
+
+test("unplanned slots use the submitted product and keep the drafted shots", async () => {
+  const proposed = draft(1);
+  const plan = await requestCreationMarketingCarouselPlan({
+    input: { ...input, imageCount: 20 }, referenceImages: references, config,
+    fetchImpl: async () => modelResponse(proposed),
+  });
+  assert.equal(plan.imageCount, 20);
+  assert.equal(plan.items[0].itemId, "image-1");
+  assert.match(plan.items[19].prompt, /便携杯/);
+  assert.equal(plan.items[19].marketingAssignment.sourceIndex, 20);
+});
+
 for (const count of [6, 10, 15, 20]) {
   test(`new contract assigns ${count} independent slots with exact on-image copy and needed references`, async () => {
     let calls = 0;
@@ -148,12 +177,14 @@ test("twenty drafted prompts survive missing display fields and unrecognized ima
   assert.deepEqual(plan.items[1].marketingAssignment.referenceIndexes, [2, 3]);
 });
 
-test("an empty AI visual direction cannot be replaced with a display title", async () => {
+test("missing visual directions use product-based fallbacks", async () => {
   const original = draft(6);
   const items = original.items.map(({ prompt, ...item }) => item);
-  await assert.rejects(requestCreationMarketingCarouselPlan({ input, referenceImages: references, config,
+  const plan = await requestCreationMarketingCarouselPlan({ input, referenceImages: references, config,
     fetchImpl: async () => modelResponse({ ...original, items }),
-  }), /本图没有可执行的画面提示词/);
+  });
+  assert.equal(plan.imageCount, 6);
+  assert.ok(plan.items.every((item) => item.marketingAssignment.authoredPrompt !== item.title));
 });
 
 test("an 18-image simplified recovery can be confirmed with or without English canvas copy", async () => {
@@ -256,10 +287,11 @@ for (const { value: targetLanguage } of CREATION_TARGET_LANGUAGE_OPTIONS) {
         assert.deepEqual(item.marketingAssignment.creativeBrief.canvas_copy, omitCopy ? [] : [label]);
         assert.doesNotMatch(prompt, /free of added words/u);
         if (omitCopy) {
-          assert.match(prompt, /compose and render one short, legible caption in the target language/u);
+          assert.match(prompt, /compose and render/u);
         } else {
           assert.ok(prompt.includes(label.position + " " + JSON.stringify(label.text)));
-          assert.doesNotMatch(prompt, /compose and render/u);
+          if (plan.items[index + 1].marketingAssignment.sceneCopyNeedsFill) assert.match(prompt, /compose and render the missing complementary line/u);
+          else assert.doesNotMatch(prompt, /compose and render/u);
         }
       }
     }
@@ -295,7 +327,7 @@ test("two 20-image batch schemes recover from invalid AI drafts and enqueue the 
           const body = JSON.parse(init.body);
           const context = planningContext(body);
           if (!context.repair_request) {
-            return modelResponse({ ...original, items: original.items.map((item) => ({ ...item, fact_ids: ["unknown"] })) });
+            return modelResponse({ ...original, items: original.items.map((item) => ({ ...item, prompt: "", fact_ids: ["unknown"] })) });
           }
           if (!context.repair_request.simplified) return modelResponse({ ...original, items: [] });
           assert.deepEqual(body.text.format.schema.properties.items.items.required, ["item_id", "fact_ids", "prompt", "image_type", "reference_needs", "creative_brief"]);
@@ -397,7 +429,7 @@ test("a mixed repair keeps usable returned slots even if another row is invalid 
       ] : [] });
     },
   });
-  assert.equal(plan.imageCount, 5);
+  assert.equal(plan.imageCount, 6);
   assert.equal(plan.items[1].marketingAssignment.authoredPrompt, original.items[1].prompt);
 });
 
@@ -444,35 +476,18 @@ test("a batch with no extracted facts can still author photographs of the attach
   assert.ok(plan.items.every(({ referenceSelection }) => referenceSelection.referenceIndexes.join() === "2"));
 });
 
-for (const empty of [false, true]) {
-  test(`batch reports zero usable AI slots after ${empty ? "an empty draft" : "all drafted items fail validation"}`, async () => {
-    const count = 20;
-    const original = draft(count);
-    const generatedDraft = empty ? [] : original.items.map((item) => ({ ...item, fact_ids: ["unknown"] }));
-    const progress = [];
-    let calls = 0;
-    await assert.rejects(requestCreationMarketingCarouselPlan({
-      input: { ...input, imageCount: count, marketingBatchId: "empty-ai-batch", variationSeed: "empty-ai-one" },
-      referenceImages: references, config,
-      onProgress: (event) => progress.push(event),
-      fetchImpl: async (_url, init) => {
-        const context = planningContext(JSON.parse(init.body));
-        assert.equal(context.allow_empty_items, true);
-        return modelResponse({ ...original, items: ++calls === 1 ? generatedDraft : [] });
-      },
-    }), (error) => {
-      assert.match(error.message, /0\/20 张可用/);
-      assert.match(error.message, empty ? /未返回轮播图位/ : /本图缺少已确认且无冲突的商品事实/);
-      assert.equal(error.marketingValidation.acceptedCount, 0);
-      assert.equal(error.marketingQuality.repairRounds, 2);
-      return true;
-    });
-    assert.equal(calls, 3);
-    assert.equal(progress.at(-1).stage, "error");
-    assert.equal(progress.at(-1).requestTrace.postCount, 3);
-    assert.ok(progress.every(({ stage }) => stage !== "complete"));
+test("a batch fills all slots after an empty draft and two empty repairs", async () => {
+  const original = draft(20);
+  let calls = 0;
+  const plan = await requestCreationMarketingCarouselPlan({
+    input: { ...input, imageCount: 20, marketingBatchId: "empty-ai-batch", variationSeed: "empty-ai-one" },
+    referenceImages: references, config,
+    fetchImpl: async () => { calls += 1; return modelResponse({ ...original, items: [] }); },
   });
-}
+  assert.equal(calls, 3);
+  assert.equal(plan.imageCount, 20);
+  assert.equal(plan.marketingPlan.validation.missingCount, 0);
+});
 
 test("missing third state and a copied subject description are repaired without changing valid slots", async () => {
   const payload = draft(6);
@@ -547,14 +562,14 @@ test("frozen server submission sends the previewed assignment and copy without a
         }));
         value.suite_strategy = { core_buying_reason: "核对实物", primary_fact_ids: ["identity"], key_image_ids: [targets[0].item_id], proposal_kind: "variant" };
       } else if (context.task_count === 20) {
-        value.items = value.items.map((item) => ({ ...item, fact_ids: ["unknown"] }));
+        value.items = value.items.map((item) => ({ ...item, prompt: "", fact_ids: ["unknown"] }));
       } else if (context.repair_request?.original_task_count === 20) {
         value.items = [];
       }
       if (context.batch_position === 2 && context.task_count !== 20 && context.repair_request?.original_task_count !== 20) {
         value.items = context.repair_request ? [] : value.items.slice(0, 3);
       }
-      if (context.batch_position === 3) value.items = [];
+      if (context.batch_position === 3 && context.task_count !== 20 && context.repair_request?.original_task_count !== 20) value.items = [];
       response.end(JSON.stringify({ output_text: JSON.stringify(value) }));
       return;
     }
@@ -563,7 +578,7 @@ test("frozen server submission sends the previewed assignment and copy without a
     response.end(`event: response.completed\ndata: ${JSON.stringify({ type: "response.completed", response: { status: "completed", output: [{ type: "image_generation_call", result: png }] } })}\n\n`);
   });
   await new Promise((done) => upstream.listen(0, "127.0.0.1", done));
-  t.after(() => new Promise((done) => upstream.close(done)));
+  t.after(() => new Promise((done) => { upstream.closeAllConnections(); upstream.close(done); }));
   const portFinder = createServer();
   await new Promise((done) => portFinder.listen(0, "127.0.0.1", done));
   const port = portFinder.address().port;
@@ -589,7 +604,7 @@ test("frozen server submission sends the previewed assignment and copy without a
   const form = (overrides = {}) => {
     const data = new FormData();
     const fields = { ...input, ...config, baseUrl: `http://127.0.0.1:${upstream.address().port}/v1`, imageRoute: "a",
-      selectedRoles: [], clientSessionId: "new-marketing-carousel-test", ...overrides };
+      selectedRoles: [], generationStartDelayMs: 200, generationConcurrency: 6, clientSessionId: "new-marketing-carousel-test", ...overrides };
     for (const [key, value] of Object.entries(fields)) data.set(key, typeof value === "object" ? JSON.stringify(value) : String(value));
     for (const image of references) data.append("referenceImages", new File([image.buffer], image.filename, { type: image.mimeType }));
     return data;
@@ -657,7 +672,7 @@ test("frozen server submission sends the previewed assignment and copy without a
   assert.equal(shortResponse.status, 200, JSON.stringify(shortBody));
   const previewed = shortBody.plan;
   assert.equal(previewed.promptPlanningMode, "ai-batch");
-  assert.equal(previewed.imageCount, 3);
+  assert.equal(previewed.imageCount, 6);
   const beforePlanning = planningCalls;
   const beforeImages = generated.length;
   const submitted = await fetch(origin + "/api/creation/generate", { method: "POST", body: form({
@@ -667,20 +682,20 @@ test("frozen server submission sends the previewed assignment and copy without a
   const events = await submitted.text();
   assert.doesNotMatch(events, /event: (?:error|item_failed)/u);
   assert.equal(planningCalls, beforePlanning);
-  assert.equal(generated.length - beforeImages, 3, events.slice(-1800));
+  assert.equal(generated.length - beforeImages, 6, events.slice(-1800));
   assert.match(JSON.stringify(generated.slice(beforeImages)), /上方俯拍操作步骤/u);
 
   const failed = await fetch(origin + "/api/creation/plan", { method: "POST", headers: { Accept: "text/event-stream" }, body: form({
     ...options, marketingBatchPosition: 3, variationSeed: "batch-zero",
   }) });
   const failedEvents = await failed.text();
-  assert.match(failedEvents, /event: error\r?\ndata: .*0\/6 张可用.*未返回轮播图位/u);
-  assert.doesNotMatch(failedEvents, /event: complete|"stage":"complete"/u);
-  assert.equal(generated.length - beforeImages, 3);
+  assert.doesNotMatch(failedEvents, /event: error/u);
+  assert.match(failedEvents, /event: complete/u);
+  assert.equal(generated.length - beforeImages, 6);
 
-  const twoSuites = [1, 2].map((position) => ({ ...options, imageCount: 20, marketingBatchId: "recovered-carousel-batch",
-    marketingBatchPosition: position, marketingBatchSize: 2, variationSeed: `recovered-${position}` }));
-  const plans = await Promise.all(twoSuites.map(async (batchOptions) => {
+  const eightSuites = Array.from({ length: 8 }, (_, index) => index + 1).map((position) => ({ ...options, imageCount: 20, marketingBatchId: "recovered-carousel-batch",
+    marketingBatchPosition: position, marketingBatchSize: 8, variationSeed: `recovered-${position}` }));
+  const plans = await Promise.all(eightSuites.map(async (batchOptions) => {
     const response = await fetch(origin + "/api/creation/plan", { method: "POST", body: form(batchOptions) });
     const body = await response.json();
     assert.equal(response.status, 200, JSON.stringify(body));
@@ -692,7 +707,7 @@ test("frozen server submission sends the previewed assignment and copy without a
   const imagesBeforeSubmission = generated.length;
   await Promise.all(plans.map(async (effectivePlan, index) => {
     const response = await fetch(origin + "/api/creation/generate", { method: "POST", body: form({
-      ...twoSuites[index], effectivePlan, selectedRoles: effectivePlan.marketingPlan.effectiveSelectedRoles,
+      ...eightSuites[index], effectivePlan, selectedRoles: effectivePlan.marketingPlan.effectiveSelectedRoles,
     }) });
     const events = await response.text();
     assert.doesNotMatch(events, /event: (?:error|item_failed)/u);
@@ -700,7 +715,7 @@ test("frozen server submission sends the previewed assignment and copy without a
   }));
   assert.equal(planningCalls, planningBeforeSubmission);
   const sent = generated.slice(imagesBeforeSubmission);
-  assert.equal(sent.length, 40);
+  assert.equal(sent.length, 160);
   assert.equal(sent.filter((body) => contents(body).some(({ text }) => text?.includes('右侧 "标称容量 500 mL"'))).length, 1);
   const uncaptionedSpec = sent.find((body) => contents(body).some(({ text }) => text?.includes(plans[1].items[2].marketingAssignment.authoredPrompt)));
   assert.doesNotMatch(JSON.stringify(uncaptionedSpec), /free of added words|CANVAS TEXT POLICY/u);

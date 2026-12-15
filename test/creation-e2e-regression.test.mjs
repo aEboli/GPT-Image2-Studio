@@ -333,7 +333,7 @@ function summarizeCreationItems(set = {}) {
   }));
 }
 
-test("single-SKU and missing-size items never call the upstream during generation or repair", async (t) => {
+test("single-SKU and missing-size carousel items reach upstream during generation and repair", async (t) => {
   const tempRoot = await mkdtemp(join(tmpdir(), "creation-evidence-gate-"));
   const outputDir = join(tempRoot, "output");
   const requests = [];
@@ -377,30 +377,17 @@ test("single-SKU and missing-size items never call the upstream during generatio
   };
   const preview = await postForm(baseUrl, "/api/creation/plan", makeCreationForm({ fields }));
   const plan = JSON.parse(preview.text).plan;
-  assert.equal(plan.items.filter((item) => item.evidenceBlocked).length, 3);
-  for (const item of plan.items) {
-    delete item.evidenceBlocked;
-    delete item.evidenceRequirement;
-  }
+  assert.equal(plan.items.filter((item) => item.evidenceBlocked).length, 0);
   const result = await postForm(baseUrl, "/api/creation/generate", makeCreationForm({ fields: { ...fields, effectivePlan: JSON.stringify(plan) } }));
   const set = getCompleteSet(result.events);
   assert.equal(set.status, "completed", JSON.stringify(summarizeCreationEvents(result.events)));
-  assert.equal(set.items.filter((item) => item.status === "completed").length, 1);
-  assert.equal(set.items.filter((item) => item.status === "skipped" && item.evidenceBlocked).length, 3);
-  assert.equal(requests.filter((entry) => entry.path.endsWith("/responses")).length, 1);
+  assert.equal(set.items.filter((item) => item.status === "completed").length, 4);
+  assert.equal(requests.filter((entry) => entry.path.endsWith("/responses")).length, 4);
+  const variantItem = set.items.find((item) => item.role === "series-showcase");
+  const repair = await postForm(baseUrl, "/api/creation/repair", makeCreationForm({ fields: { ...fields, setId: set.setId, itemId: variantItem.itemId } }));
+  assert.ok(repair.events.some((event) => event.eventName === "item_saved"), repair.text);
+  assert.equal(requests.filter((entry) => entry.path.endsWith("/responses")).length, 5);
   const requestCount = requests.length;
-  const blocked = set.items.find((item) => item.role === "series-showcase");
-  const repair = await postForm(baseUrl, "/api/creation/repair", makeCreationForm({ fields: { ...fields, setId: set.setId, itemId: blocked.itemId } }));
-  assert.equal(repair.events.some((event) => event.eventName === "error" && /SKU/.test(event.payload.message)), true, repair.text);
-  assert.equal(requests.length, requestCount, "blocked repair must not upload references or request an image");
-  const onlyBlocked = structuredClone(plan);
-  onlyBlocked.items = onlyBlocked.items.filter((item) => item.role !== "hero");
-  const rejected = await postForm(baseUrl, "/api/creation/generate", makeCreationForm({ fields: { ...fields, effectivePlan: JSON.stringify(onlyBlocked) } }));
-  assert.equal(rejected.events.some((event) => event.eventName === "error" && /拦截/.test(event.payload.message)), true);
-  assert.equal(rejected.events.some((event) => event.eventName === "set_started"), false);
-  assert.equal(requests.length, requestCount, "an entirely blocked plan must make zero upstream requests");
-  const records = await (await fetch(`${baseUrl}/api/creation/sets`)).json();
-  assert.deepEqual(records.map((record) => record.setId), [set.setId], "a rejected plan must not leave an empty asset record");
 
   // A selected khaki carousel anchor must not replace a separately requested black SKU.
   const variantRoles = [
@@ -1143,9 +1130,9 @@ test("creation workflow reuses history, reuploads references, tweaks prompts, re
   assert.equal(generatedSet.referenceImageRoles[0].filename, "front.png");
   assert.equal(generatedSet.referenceImageRoles[0].note, "manual historical binding");
   assert.equal(generatedSet.items.length, 4);
-  assert.equal(generatedSet.items.filter((item) => item.status === "completed").length, 3);
-  assert.equal(generatedSet.items.filter((item) => item.evidenceBlocked).length, 1);
-  assert.equal(generatedSet.items.find((item) => item.role === "accessory-gift")?.status, "skipped");
+  assert.equal(generatedSet.items.filter((item) => item.status === "completed").length, 4);
+  assert.equal(generatedSet.items.filter((item) => item.evidenceBlocked).length, 0);
+  assert.equal(generatedSet.items.find((item) => item.role === "accessory-gift")?.status, "completed");
   assert.equal(generatedSet.items[0].prompt, "Custom hero prompt from regression.");
   assert.match(generatedSet.items[0].generationPrompt, /Custom hero prompt from regression\./);
   assert.notEqual(generatedSet.items[0].generationPrompt, generatedSet.items[0].prompt);
@@ -1166,7 +1153,7 @@ test("creation workflow reuses history, reuploads references, tweaks prompts, re
   assert.match(generatedSet.items[0].filename, /^1-\d{4}-首图成交主视觉\.png$/u);
   assert.match(generatedSet.items[1].filename, /^2-\d{4}-目标人群共鸣图\.png$/u);
   assert.equal(generatedSet.items[2].role, "accessory-gift");
-  assert.equal(generatedSet.items[2].filename, "");
+  assert.ok(generatedSet.items[2].filename);
   assert.match(generatedSet.items[3].filename, /^4-\d{4}-痛点图\.png$/u);
   assert.doesNotMatch(generatedSet.items.map((item) => item.filename).join("\n"), /\b(?:hero|benefit|accessory|gift|after|sales)\b/i);
 
@@ -1276,7 +1263,7 @@ test("creation workflow reuses history, reuploads references, tweaks prompts, re
   const pathReport = await postJson(baseUrl, "/api/creation/sets/paths", { setId: generatedSet.setId });
   assert.equal(pathReport.response.status, 200);
   assert.equal(pathReport.body.setId, generatedSet.setId);
-  assert.equal(pathReport.body.items.length, 3);
+  assert.equal(pathReport.body.items.length, 4);
   assert.ok(pathReport.body.absoluteDir.startsWith(outputDir));
   assert.ok(pathReport.body.items.every((item) => item.absolutePath.startsWith(outputDir)));
 

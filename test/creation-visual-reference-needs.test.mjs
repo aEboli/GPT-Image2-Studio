@@ -341,7 +341,7 @@ test("different selling points cannot hide the same grip and framing", () => {
   assert.equal(auditCreationMarketingQuality(plan).issues.some((issue) => issue.code === "duplicate-task"), false);
 });
 
-test("current warnings preserve delivery and previous frozen exclusions stay excluded", () => {
+test("current warnings preserve delivery and previous frozen exclusions can be regenerated", () => {
   const { plan } = repeatedGripPlan();
   const final = finalizeCreationMarketingQuality(plan, auditCreationMarketingQuality(plan));
   const repeated = final.marketingPlan.quality.issues.find((issue) => issue.code === "duplicate-task");
@@ -352,8 +352,8 @@ test("current warnings preserve delivery and previous frozen exclusions stay exc
   frozen.marketingPlan.quality.blockedItemIds = [repeated.itemId];
   const historical = applyCreationPlanEvidenceRequirements(frozen);
   const blocked = historical.items.find((item) => item.itemId === repeated.itemId);
-  assert.equal(blocked.evidenceBlocked, true);
-  assert.deepEqual(selectCreationRepairItems({ items: [blocked] }, { itemId: blocked.itemId }), []);
+  assert.equal(blocked.evidenceBlocked, false);
+  assert.deepEqual(selectCreationRepairItems({ items: [blocked] }, { itemId: blocked.itemId }), [blocked]);
 });
 
 test("selected labels keep original upload identities and explain each visual purpose", () => {

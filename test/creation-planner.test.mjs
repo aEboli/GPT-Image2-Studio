@@ -56,7 +56,7 @@ test("creation submitted plans accept a legitimate 33-item snapshot above the le
 
   assert.equal(submitted.items.length, 33);
   assert.equal(submitted.items[0].prompt, prompt);
-  assert.equal(submitted.totalPlannedItemCount, 31);
+  assert.equal(submitted.totalPlannedItemCount, 33);
 });
 
 test("creation submitted plans still reject snapshots beyond the absolute byte limit", () => {
@@ -306,7 +306,7 @@ test("creation infographic rebuild prompts stay positive with output controls", 
   assert.ok(prompts.every((prompt) => !prohibitionPattern.test(prompt)));
 });
 
-test("creation planner disables appended SKU generation for a single SKU", () => {
+test("creation planner enables appended SKU generation for a single SKU", () => {
   const plan = buildCreationPlan({
     productName: "Jointed fishing lure",
     productDescription: "Segmented bait with treble hooks and lifelike swimming action",
@@ -318,16 +318,16 @@ test("creation planner disables appended SKU generation for a single SKU", () =>
     skuSubjects: [{ id: "blue-lure", title: "Blue lure", filenames: ["blue-lure.png"] }],
   });
 
-  assert.equal(plan.skuGenerationEnabled, false);
+  assert.equal(plan.skuGenerationEnabled, true);
   assert.equal(plan.infographicRebuildEnabled, false);
-  assert.equal(plan.skuImageCount, 0);
+  assert.equal(plan.skuImageCount, 1);
   assert.equal(plan.infographicRebuildCount, 0);
   assert.deepEqual(plan.items.map((item) => item.role), ["hero", "sku"]);
-  assert.equal(plan.items.find((item) => item.role === "sku").enabled, false);
-  assert.ok(plan.warnings.some((warning) => warning.code === "sku-generation-evidence"));
+  assert.notEqual(plan.items.find((item) => item.role === "sku").enabled, false);
+  assert.equal(plan.warnings.some((warning) => warning.code === "sku-generation-evidence"), false);
 });
 
-test("submitted frozen plans cannot restore a single-SKU image by changing the toggle", () => {
+test("submitted frozen plans accept a single-SKU image when generation is enabled", () => {
   const plan = buildCreationPlan({
     productName: "Jointed fishing lure",
     selectedRoles: ["hero"],
@@ -349,20 +349,20 @@ test("submitted frozen plans cannot restore a single-SKU image by changing the t
 
   const submitted = buildCreationSubmittedPlan({ effectivePlan: JSON.stringify(plan) });
   const skuItem = submitted.items.find((item) => item.role === "sku");
-  assert.equal(submitted.skuGenerationEnabled, false);
-  assert.equal(skuItem.evidenceBlocked, true);
-  assert.equal(skuItem.evidenceRequirement.code, "variants");
+  assert.equal(submitted.skuGenerationEnabled, true);
+  assert.equal(skuItem.evidenceBlocked, false);
+  assert.equal(skuItem.evidenceRequirement, null);
 });
 
-test("package image is blocked without a real included-items list", () => {
+test("package image generates without a real included-items list", () => {
   const plan = buildCreationPlan({
     productName: "Heated gloves",
     productDescription: "Heated gloves with a Type-C charging port",
     selectedRoles: ["accessory-gift"],
     skuGenerationEnabled: false,
   });
-  assert.equal(plan.items[0].evidenceBlocked, true);
-  assert.equal(plan.items[0].evidenceRequirement.code, "package");
+  assert.equal(plan.items[0].evidenceBlocked, false);
+  assert.ok(plan.items[0].prompt);
 });
 
 test("multi-angle prompt uses observed inspection views without inventing hidden surfaces", () => {
@@ -2032,8 +2032,8 @@ test("creation planner allows zero carousel images and forces infographic rebuil
   });
 
   assert.equal(plan.imageCount, 0);
-  assert.equal(plan.skuGenerationEnabled, false);
-  assert.equal(plan.skuImageCount, 0);
+  assert.equal(plan.skuImageCount, 1);
+  assert.equal(plan.skuGenerationEnabled, true);
   assert.equal(plan.infographicRebuildEnabled, true);
   assert.deepEqual(plan.selectedRoles, []);
   assert.deepEqual(plan.items.map((item) => item.role), ["sku", "infographic-rebuild", "infographic-rebuild"]);
@@ -2705,7 +2705,7 @@ test("creation planner preserves multiple units inside one SKU subject reference
 
   const skuItems = plan.items.filter((item) => item.role === "sku");
 
-  assert.equal(plan.skuImageCount, 0);
+  assert.equal(plan.skuImageCount, 1);
   assert.equal(skuItems.length, 1);
   assert.match(skuItems[0].prompt, /SKU subject unit count:/);
   assert.match(skuItems[0].prompt, /Keep the same number of complete visible product units/i);
@@ -2739,7 +2739,7 @@ test("creation planner enriches SKU prompts from matching reference-product note
 
   const skuItem = plan.items.find((item) => item.role === "sku");
 
-  assert.equal(plan.skuImageCount, 0);
+  assert.equal(plan.skuImageCount, 1);
   assert.equal(skuItem.skuSubject.note, "One product-subject reference image contains two complete visible lure bodies: orange top and silver bottom.");
   assert.equal(skuItem.skuSubject.subjectUnitCount, 2);
   assert.match(skuItem.prompt, /SKU subject unit count:/);
@@ -2798,7 +2798,7 @@ test("creation planner renders same-SKU combination packs without changing the s
   const skuItem = plan.items[1];
 
   assert.equal(plan.skuBundleCount, 5);
-  assert.equal(plan.skuImageCount, 0);
+  assert.equal(plan.skuImageCount, 1);
   assert.equal(skuItem.skuSubject.bundleCount, 5);
   assert.match(skuItem.prompt, /into 5 identical units/);
   assert.match(skuItem.prompt, /exactly 5 complete visible product units/);
@@ -2917,7 +2917,7 @@ test("creation planner does not create SKU images for accessory or package refer
 
   assert.deepEqual(skuSubjects.map((subject) => subject.id), ["lure-a"]);
   assert.equal(plan.imageCount, 2);
-  assert.equal(plan.skuImageCount, 0);
+  assert.equal(plan.skuImageCount, 1);
   assert.deepEqual(plan.items.map((item) => item.role), ["hero", "benefit", "sku"]);
   assert.match(plan.items[2].prompt, /lure-a\.png/);
   assert.doesNotMatch(plan.items[2].prompt, /hooks\.png/);

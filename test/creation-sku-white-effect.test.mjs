@@ -84,13 +84,13 @@ test("SKU white effect supports supplied facts without analysis and allows mater
   }
 });
 
-test("SKU white effect also applies to disabled single-SKU preview prompts", () => {
+test("SKU white effect also applies to single-SKU image prompts", () => {
   const input = skuInput();
   input.skuSubjects = input.skuSubjects.slice(0, 1);
   const plan = buildCreationPlan(input);
-  assert.equal(plan.skuGenerationEnabled, false);
+  assert.equal(plan.skuGenerationEnabled, true);
   const item = skuItems(plan)[0];
-  assert.equal(item.evidenceBlocked, true);
+  assert.equal(Boolean(item.evidenceBlocked), false);
   assert.equal(item.textPolicy, "none");
   assert.ok(item.prompt.includes("clean, product-appropriate setting"));
 });

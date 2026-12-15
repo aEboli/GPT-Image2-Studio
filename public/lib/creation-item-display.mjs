@@ -113,35 +113,41 @@ export function getCreationItemMarketingBriefRows(item = {}) {
   }
 
   if (Array.isArray(brief.canvas_copy)) {
-    if (brief.canvas_copy.length === 0 && !hasPanelCopy) rows.push(["画布文案", "无新增画布文案"]);
     for (const entry of brief.canvas_copy) {
       const copy = formatCanvasCopy(entry);
       if (copy) rows.push(["画布文案", copy]);
     }
+    if (assignment.sceneCopyNeedsFill === true) rows.push(["画布文案", "生图时补齐缺少的场景说明"]);
+    else if (brief.canvas_copy.length === 0 && !hasPanelCopy) rows.push(["画布文案", "无新增画布文案"]);
   }
   return rows;
 }
 
 export { TARGET_SHOPPER_RESONANCE_TITLE };
 
-// 缺失框仅用于展示，不能写回实际任务、计数或补图列表。
+export function getCreationMissingMarketingSlots(set = {}) {
+  const validation = set?.marketingPlan?.validation;
+  const requestedCount = Math.min(20, Math.max(0, Math.trunc(Number(validation?.requestedCount)) || 0));
+  const items = Array.isArray(set?.items) ? set.items : [];
+  const occupied = new Set(items.filter((item) => item.itemKind === "carousel" || item.marketingAssignment)
+    .map((item) => item.marketingAssignment?.sourceIndex || item.slotIndex));
+  const diagnostics = new Map((Array.isArray(validation?.removedItems) ? validation.removedItems : []).filter(Boolean)
+    .map((entry) => [entry.sourceIndex, entry]));
+  return Array.from({ length: requestedCount }, (_, index) => index + 1).filter((index) => !occupied.has(index))
+    .map((sourceIndex) => ({ sourceIndex, ...diagnostics.get(sourceIndex) }));
+}
+
 export function getCreationMarketingDisplayItems(set = {}) {
   const items = Array.isArray(set.items) ? set.items : [];
-  const validation = set.marketingPlan?.validation;
-  if (!validation) return items;
-  const requestedCount = Math.min(20, Math.max(0, Number(validation.requestedCount) || 0));
-  const missing = (Array.isArray(validation.removedItems) ? validation.removedItems : [])
-    .filter((entry) => Number.isInteger(entry.sourceIndex) && entry.sourceIndex >= 1 && entry.sourceIndex <= requestedCount)
-    .map((entry) => ({ ...entry }));
-  for (let index = Math.min(requestedCount, Math.max(0, Number(validation.returnedCount) || 0)) + 1; index <= requestedCount; index += 1) {
-    missing.push({ sourceIndex: index, title: `第 ${index} 张`, reason: "模型未返回本张图片的完整规划。" });
-  }
+  const missing = getCreationMissingMarketingSlots(set);
+  if (!set.marketingPlan?.validation) return items;
+  const requestedCount = Number(set.marketingPlan.validation.requestedCount) || 0;
   const usedIds = new Set(items.map((item) => item.itemId));
   const placeholders = missing.map((entry) => {
     let itemId = `marketing-missing-${entry.sourceIndex}`;
     while (usedIds.has(itemId)) itemId += "-missing";
     usedIds.add(itemId);
-    return { itemId, itemKind: "carousel", title: entry.title || `第 ${entry.sourceIndex} 张`, slotIndex: entry.sourceIndex, status: "missing", enabled: false, error: entry.reason, marketingAssignment: { sourceIndex: entry.sourceIndex } };
+    return { itemId, itemKind: "carousel", title: entry.title || `第 ${entry.sourceIndex} 张`, slotIndex: entry.sourceIndex, status: "missing", enabled: false, error: entry.reason || "模型未返回本张图片的完整规划。", marketingAssignment: { sourceIndex: entry.sourceIndex } };
   });
   const position = (item) => item.itemKind === "carousel" ? item.marketingAssignment?.sourceIndex || item.slotIndex : requestedCount + (item.slotIndex || 1);
   return [...items, ...placeholders].sort((left, right) => position(left) - position(right));

@@ -3300,6 +3300,23 @@ html:is([data-ui-layout="stacked"], [data-ui-layout="tablet"], [data-ui-layout="
   gap: 10px;
 }
 
+.creation-marketing-text-policy {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.creation-marketing-text-policy p {
+  margin: 0 0 9px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .creation-marketing-batch-panel {
   grid-column: 1 / -1;
   min-width: 0;
@@ -15739,6 +15756,11 @@ html[data-ui-layout="mobile"] .creation-sku-generation-rule-field {
 
 html[data-ui-layout="mobile"] .creation-toggle-row {
   grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-ui-layout="mobile"] .creation-marketing-text-policy {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
 }
 
 html[data-ui-layout="mobile"] .creation-marketing-batch-fields {

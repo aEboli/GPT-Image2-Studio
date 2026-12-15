@@ -109,7 +109,6 @@ import { createPptAnalysisController } from "/lib/ppt-analysis-client.mjs?v=2026
 import { createPortraitReferenceAnalysisController } from "/lib/portrait-reference-analysis-client.mjs";
 import { appendPptDeckDownloadLinks } from "/lib/ppt-record-links.mjs";
 import { buildCreationSkuSubjectsForPayload, normalizeCreationSkuBundleCountForPayload, normalizeCreationSkuSubjectForPayload } from "/lib/creation-sku-subjects.mjs";
-import { hasCreationMultipleSourcedSkuEvidence } from "/lib/creation-item-requirements.mjs";
 import { normalizeCreationProductInsights } from "/lib/creation-product-insights.mjs";
 import { buildCreationReferenceLightboxItem } from "/lib/creation-reference-lightbox.mjs";
 import { bindCreationReferenceDrag, reorderCreationReferenceFiles } from "/lib/creation-reference-drag.mjs";
@@ -1101,6 +1100,8 @@ const refs = {
   creationListingAgentEnabledInput: document.querySelector("#creationListingAgentEnabledInput"),
   creationImageCountInput: document.querySelector("#creationImageCountInput"),
   creationAiMarketingEnabledInput: document.querySelector("#creationAiMarketingEnabledInput"),
+  creationMarketingTextPolicyField: document.querySelector("#creationMarketingTextPolicyField"),
+  creationMarketingTextPolicyInput: document.querySelector("#creationMarketingTextPolicyInput"),
   creationMarketingBatchPanel: document.querySelector("#creationMarketingBatchPanel"),
   creationMarketingBatchToggle: document.querySelector("#creationMarketingBatchToggle"),
   creationMarketingBatchConfig: document.querySelector("#creationMarketingBatchConfig"),
@@ -10100,6 +10101,8 @@ function syncCreationControlsFromEffectivePlan(plan = {}) {
   setCreationSelectValue(refs.creationRatioInput, overrides.ratio || profile.defaultRatio, DEFAULT_UI_RATIO);
   renderCreationSizeOptions();
   setCreationResolutionTierValue(overrides.resolutionTier || plan.resolutionTier || profile.resolutionTier);
+  const carouselTextPolicy = plan.marketingPlan?.carouselTextPolicy;
+  if (refs.creationMarketingTextPolicyInput && ["scene-copy", "none"].includes(carouselTextPolicy)) refs.creationMarketingTextPolicyInput.value = carouselTextPolicy;
 }
 
 async function loadCreationPlatformModules() {
@@ -10174,6 +10177,25 @@ function appendFrozenCreationPlatformPayload(formData, snapshot = getFrozenCreat
   CREATION_PLATFORM_FORM_DATA_FIELDS.forEach((field) => {
     formData.set(field, snapshot.serialized[field]);
   });
+  return formData;
+}
+
+function appendCreationCarouselTextPolicy(formData) {
+  let overrides = {};
+  try {
+    const parsed = JSON.parse(String(formData.get("platformSetOverrides") || "{}"));
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) overrides = parsed;
+  } catch {}
+  if (isCreationAiMarketingEnabled()) {
+    const policy = refs.creationMarketingTextPolicyInput?.value === "none" ? "none" : "scene-copy";
+    formData.set("carouselTextPolicy", policy);
+    if (policy === "none") overrides.textPolicy = "none";
+    else delete overrides.textPolicy;
+  } else {
+    formData.delete("carouselTextPolicy");
+    delete overrides.textPolicy;
+  }
+  formData.set("platformSetOverrides", JSON.stringify(overrides));
   return formData;
 }
 
@@ -12528,7 +12550,7 @@ function canRepairCreationSet(set = getCreationCurrentSet()) {
 }
 
 function isCreationItemRepairActive(itemId) { return isCreationItemRepairActiveInQueue(state.creation, itemId); }
-function canRepairCreationItem(itemId) { const set = getCreationRepairTargetSet(); const item = set?.items?.find((entry) => entry.itemId === itemId); return !item?.evidenceBlocked && item?.status !== "skipped" && canRepairCreationItemFromQueue({ creationState: state.creation, itemId, canRepairSet: canRepairCreationSet(set) }); }
+function canRepairCreationItem(itemId) { const set = getCreationRepairTargetSet(); return Boolean(set?.items?.some((item) => item.itemId === itemId)) && canRepairCreationItemFromQueue({ creationState: state.creation, itemId, canRepairSet: canRepairCreationSet(set) }); }
 function queueCreationItemRepair(itemId) { if (!canRepairCreationItem(itemId) || !queueCreationItemRepairInState(state.creation, itemId)) return false; setCreationFeedback("已加入单图重生成队列。", "busy"); renderCreationView(); return true; }
 async function runNextQueuedCreationItemRepair() { const nextItemId = shiftNextQueuedCreationItemRepair(state.creation, (candidate) => Boolean(getCreationCurrentSet()?.items.some((item) => item.itemId === candidate))); if (!nextItemId) { renderCreationView(); return; } renderCreationView(); await repairCreationItems({ itemId: nextItemId }); }
 
@@ -12576,7 +12598,7 @@ function renderCreationRecordDetail(set) {
   if (streamingAnalysis) return;
   refs.creationRecordDetail.innerHTML = "";
   const hasRepairableSet = canRepairCreationSet(set);
-  const incompleteItems = getCreationIncompleteItems(set);
+  const incompleteItems = getCreationIncompleteItems(set, { manual: true });
   if (refs.creationRepairFailedButton) {
     refs.creationRepairFailedButton.disabled = state.creation.generating || !hasRepairableSet || incompleteItems.length === 0;
     refs.creationRepairFailedButton.textContent = incompleteItems.length > 0 ? `补齐未完成项 ${incompleteItems.length}` : "补齐未完成项";
@@ -13861,7 +13883,7 @@ async function repairCreationRecordIncompleteImages() {
     setCreationRecordFeedback("请先选择一个已保存的套图记录。", "error");
     return;
   }
-  const targetItems = getCreationIncompleteItems(selectedSet);
+  const targetItems = getCreationIncompleteItems(selectedSet, { manual: true });
   const missingAssetCount = targetItems.filter(isCreationMissingAssetItem).length;
   if (targetItems.length === 0) {
     setCreationRecordFeedback("当前套图没有需要补齐的图像。", "success");
@@ -13880,7 +13902,7 @@ async function repairCreationRecordIncompleteImages() {
   const recordRepairJob = { id: `creation-record-repair-${selectedSet.setId}`, set: normalizeCreationSetForView(selectedSet) };
   try {
     const refreshedSet = await runCreationRepairRequest({ scope: "incomplete", set: selectedSet, streamContext: { queueJob: recordRepairJob } });
-    const remainingCount = getCreationIncompleteItems(refreshedSet || recordRepairJob.set).length;
+    const remainingCount = getCreationIncompleteItems(refreshedSet || recordRepairJob.set, { manual: true }).length;
     setCreationRecordFeedback(remainingCount > 0 ? `仍有 ${remainingCount} 张图像未生成。` : missingAssetCount > 0 ? "缺失图像文件已补齐。" : "未生成图像已补齐。", remainingCount > 0 ? "error" : "success");
   } catch (error) {
     const message = compactErrorMessage(error instanceof Error ? error.message : String(error), "套图补图请求失败");
@@ -13946,7 +13968,7 @@ function renderCreationRecordView() {
   loadCreationRecordDetail(selectedRow);
   const detail = selectedRow ? creationRecordBrowser.getDetail(selectedRow.setId) : null;
   const selectedSet = detail?.set || null;
-  const recordIncompleteItems = getCreationIncompleteItems(selectedSet);
+  const recordIncompleteItems = getCreationIncompleteItems(selectedSet, { manual: true });
   const checkedCount = state.creation.recordCheckedSetIds.length;
   const matchedCount = page?.matched || 0;
   if (entry.error && page) {
@@ -14768,10 +14790,9 @@ function syncCreationSkuGenerationControl() {
   const input = refs.creationSkuGenerationEnabledInput;
   if (!input) return false;
   const skuSubjects = buildCreationSkuSubjectPayload();
-  const eligible = hasCreationMultipleSourcedSkuEvidence({ skuSubjects });
+  const eligible = skuSubjects.length > 0;
   input.disabled = !eligible;
-  if (!eligible) input.checked = false;
-  input.title = eligible ? "为每个有来源的可售 SKU 生成独立图片" : "至少需要两个不同且有来源的可售 SKU";
+  input.title = eligible ? "为每个已添加的 SKU 生成独立图片" : "添加一个 SKU 后即可生成独立图片";
   input.closest(".creation-listing-toggle")?.classList.toggle("is-disabled", !eligible);
   return eligible;
 }
@@ -15596,6 +15617,7 @@ function renderCreationView() {
   syncCreationBranchPanels();
   renderCreationMarketingProgress();
   renderCreationMarketingBatchConfig();
+  renderCreationCarouselTextPolicy();
   syncCreationSkuGenerationControl();
   const logoBatchBranch = isCreationLogoBatchBranch();
   const selectedQueueJob = logoBatchBranch ? null : getSelectedCreationQueueJob();
@@ -15735,7 +15757,7 @@ function renderCreationProgressView() {
   syncCreationResultGrid(getCreationMarketingDisplayItems(currentSet), {
     keyScope: loadingKeyScope, logGroupId: currentSet.setId || "",
   });
-  const incompleteItems = getCreationIncompleteItems(currentSet);
+  const incompleteItems = getCreationIncompleteItems(currentSet, { manual: true });
   if (refs.creationRepairFailedButton) {
     refs.creationRepairFailedButton.disabled = state.creation.generating || !canRepairCreationSet(currentSet) || incompleteItems.length === 0;
     refs.creationRepairFailedButton.textContent = incompleteItems.length > 0 ? `补齐未完成项 ${incompleteItems.length}` : "补齐未完成项";
@@ -15744,6 +15766,12 @@ function renderCreationProgressView() {
 }
 
 function isCreationAiMarketingEnabled() { return refs.creationAiMarketingEnabledInput?.checked === true; }
+
+function renderCreationCarouselTextPolicy() {
+  const visible = isCreationAiMarketingEnabled() && !isCreationLogoBatchBranch() && !isCreationZeroImageCountMode();
+  if (refs.creationMarketingTextPolicyField) refs.creationMarketingTextPolicyField.hidden = !visible;
+  if (refs.creationMarketingTextPolicyInput) refs.creationMarketingTextPolicyInput.disabled = !visible || isCreationMarketingBatchRunning() || creationMarketingBatchStarting;
+}
 
 function isCreationMarketingBatchRunning() {
   return ["queued", "running", "pausing"].includes(state.creation.marketingBatch?.status);
@@ -15963,6 +15991,7 @@ function buildCreationPlanPreviewFormData() {
   if (productInsights) formData.set("productInsights", JSON.stringify(productInsights));
   formData.set("analysisValidated", String(Boolean(productInsights && state.creationReferenceAnalysis.applied && !state.creationReferenceAnalysis.dirty)));
   appendFrozenCreationPlatformPayload(formData);
+  appendCreationCarouselTextPolicy(formData);
 
   const roleSubmission = resolveCreationSelectedRolesSubmission({
     effectivePlan,
@@ -17206,7 +17235,7 @@ async function repairCreationItems({ itemId = "", scope = "incomplete" } = {}) {
 
   const targetItems = itemId
     ? currentSet.items.filter((item) => item.itemId === itemId)
-    : getCreationIncompleteItems(currentSet);
+    : getCreationIncompleteItems(currentSet, { manual: true });
   if (targetItems.length === 0) {
     setCreationFeedback("没有需要补齐的套图项。", "success");
     renderCreationView();
@@ -21651,6 +21680,7 @@ function bindEvents() {
     requestCreationPlanPreview().catch((error) => setCreationFeedback(error.message, "error"));
   });
   refs.creationImageCountInput.addEventListener("click", () => { if (!isCreationAiMarketingEnabled()) syncCreationSelectedRolesToCurrentCount(); });
+  if (refs.creationMarketingTextPolicyInput) refs.creationMarketingTextPolicyInput.addEventListener("change", resetCreationDraftPreview);
   if (refs.creationAiMarketingEnabledInput) {
     try { refs.creationAiMarketingEnabledInput.checked = window.localStorage.getItem("image-studio-creation-ai-marketing-v1") !== "false"; } catch {}
     refs.creationAiMarketingEnabledInput.addEventListener("change", () => {

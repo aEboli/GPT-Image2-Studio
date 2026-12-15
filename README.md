@@ -1,53 +1,117 @@
 # GPT-Image2-Studio
 
-[![Version](https://img.shields.io/badge/version-v0.2.159-2563eb.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest) [![CI](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml/badge.svg)](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml) [![Windows](https://img.shields.io/badge/Windows-x64-0078d4.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest)
-
-**An AI image and visual production workbench that runs on your computer.**
-
-Create and edit images, plan ecommerce sets, draft multilingual listings, and turn articles or documents into illustrations and slides. Keep references, generation queues, retries, and saved assets together in a browser or a dedicated Windows app.
-
 **English** · [简体中文](./README.zh-CN.md)
 
-[Download](https://github.com/aEboli/GPT-Image2-Studio/releases/latest) · [Quick start](#quick-start) · [Server setup](#linux-server) · [API setup](#api-setup) · [Workflows](#workflows) · [Documentation](#documentation)
+**Turn product photos into a set of images and a multilingual listing.** Review the composition, copy, and references for each shot before you generate a batch. If you already have a layout, replace the product one page at a time. The same Windows and browser workbench also handles photo edits, article illustrations, and slide decks.
 
-Current version: `v0.2.159`
+Current version: `v0.2.169`
 
-![Prompt-to-image workbench](./docs/images/studio-prompt.jpg)
+[![Release](https://img.shields.io/badge/version-v0.2.169-2563eb.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest) [![CI](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml/badge.svg)](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml)
 
-## What's new in v0.2.158
+**[Download for Windows](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Desktop-Setup-v0.2.169-x64.exe)** · [Portable ZIP](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Portable-v0.2.169-x64.zip) · [Run from source](#run-from-source) · [Linux server](#linux-server) · [Quick start](#quick-start)
 
-- Plan each marketing set independently with one of 64 visual agents across eight creative directions; optionally guide a batch with a shared design direction.
-- Detect repeated product actions across a set, improve functional and commercial CG prompts, and restore image-specific references for template plans.
-- Review the references used by each image, identify saved sets by output language, and choose 6–20 images for new sets; reference reconstruction also supports zero generated images.
-- Follow the expanded Linux deployment guide for installation, SSH access, systemd, HTTPS proxying, and updates.
-
-See the [release notes](./docs/releases/v0.2.158.md) for upgrade details and verification. Each independently planned set uses a separate text-model request; saved plans keep their original prompts.
+> **Bring your own API endpoint, key, and model access.** Studio runs on your computer or server. It sends the prompts, images, and document content needed for each request to the provider you configure. That provider bills for usage.
 
 ## Quick start
 
-### Windows
+Both Windows x64 downloads include the runtime. Install the desktop app and open it from the Start menu, or extract the entire portable ZIP into a new folder and run `GPT-Image2-Studio.exe`. Both use the same Windows user profile for settings. The installer is unsigned. Check its SHA-256 against the [release assets](https://github.com/aEboli/GPT-Image2-Studio/releases/latest).
 
-Choose a package from [the latest release](https://github.com/aEboli/GPT-Image2-Studio/releases/latest):
+### API setup
 
-- **[Desktop installer](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Desktop-Setup-v0.2.159-x64.exe)** — install the app and launch it from the desktop or Start menu.
-- **[Portable ZIP](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Portable-v0.2.159-x64.zip)** — extract the entire archive, then run `GPT-Image2-Studio.exe`.
+1. Open **Settings → Configure API**. Choose the channel that matches your service below. Use **CN / EN** to switch interface languages.
+2. Enter the endpoint, API key, and model. Select **Test Connection**, then **Save**. For product analysis, planning, or listing drafts, also configure a text/vision model.
+3. Go to **Create → Prompt to Image**. Start with one image at the default size. Try this prompt.
 
-Both packages include the runtime; no separate Node.js installation is needed. Keep all portable files together. Installation, data paths, and build instructions are in the [Windows desktop guide](./docs/windows-desktop.md).
+> A matte blue ceramic mug on a pale wooden table, handle facing right. Light from a window on the left catches the rim. A soft shadow grounds the mug. Square composition, entire mug in frame, plain background, no text.
 
-### Linux server
+| Your service | Channel |
+| --- | --- |
+| A Responses endpoint with an image generation tool | GPT · Route Mode |
+| Separate image and text/vision endpoints, optionally from different providers | GPT · Direct Mode |
+| A Gemini service compatible with Studio’s image request format | Gemini |
+| A Grok image generation or editing service | Grok |
 
-Run the browser workbench without a desktop environment. With **Git and Node.js 22.12+** installed, run this one line from the directory where you want the checkout to download the project, install all runtime dependencies, and start it:
+The connection test checks the model list. If it succeeds but generation fails, open **Settings → Generation Log** and check model access, the endpoint path, and the output format against the [configuration guide](./docs/configuration.md).
+
+## Create a product set
+
+Suppose you have front and side photos of the mug and a close-up of its rim. Choose a workflow based on how much of the design you already have.
+
+| Starting point | Where to go |
+| --- | --- |
+| Product photos and a new layout | **Product Suite**. Upload the photos, enter confirmed variants, dimensions, and quantities, then choose the output language and 6–20 carousel images. SKU shots and reference reconstructions count separately. |
+| A set of layouts to reuse with your mug | **Reference Suite**. Upload the reference pages separately from the photos of your product. Keep the original text by default or choose an output language. Compare each result with its source in Reference Suite Records. |
+
+In **Product Suite**, enable AI marketing prompts and work through the set.
+
+1. **Choose captions.** The default, **场景带字**, asks for a short headline and a supporting line on eligible lifestyle images. The automatic hero shot stays clean. Choose **不加字** to keep scene notes in the preview and only the product’s original markings on the image.
+2. **Review the plan.** Select **生成套图方案** and check the references and copy for each shot. A close-up can show the shape of the rim. A claim about heat retention needs supporting data. Replan after changing the caption setting. Batch planning sends a separate text request for each set.
+3. **Generate and track progress.** Studio fills gaps in the shot list using the product information you supplied. For older sets with recorded gaps, open **Suite Records** and select **补齐未完成项**. This sends new requests for missing images and keeps completed images.
+4. **Check and export.** Verify product details, text, and marketplace requirements before drafting a multilingual listing. For Temu, import the records into the spreadsheet workbench, complete the SKU fields, and export an `.xlsx` file. Publish from your store account.
+
+See what changed in [v0.2.169](./docs/releases/v0.2.169.md) · [Formats, counts, and export limits](./docs/reference.md) · [Chrome / Edge product image collector](./extensions/product-image-collector/README.md)
+
+## Other workflows
+
+| Goal | Tools |
+| --- | --- |
+| Edit a photo | Change the whole image or a selected region. Transfer a style, blend references, or break a product image into parts. |
+| Reuse a visual idea | Extract the subject, composition, and style with Image to Prompt. Edit the prompt and use it in Prompt to Image. |
+| Produce a series | Combine portrait, outfit, and pose references. Plan illustrations from an article, or turn a topic or document into a PPTX deck. |
+| Find a result | Open Assets to browse by workflow, preview files, download results, and review generation settings. |
+
+<details>
+<summary>Preview the workspaces (earlier interface)</summary>
+
+| Prompt to Image | Product Suite |
+| --- | --- |
+| ![Prompt to Image](./docs/images/studio-prompt.jpg) | ![Product Suite](./docs/images/creation-suite.jpg) |
+| **Image Edit** | **Style Transfer** |
+| ![Image Edit](./docs/images/image-edit.jpg) | ![Style Transfer](./docs/images/style-transfer.jpg) |
+| **Portrait Mode** | **Article Illustration** |
+| ![Portrait Mode](./docs/images/portrait-mode.jpg) | ![Article Illustration](./docs/images/article-illustration.jpg) |
+| **PPT Generation** | **Gallery** |
+| ![PPT Generation](./docs/images/ppt-generation.jpg) | ![Gallery](./docs/images/gallery.jpg) |
+
+</details>
+
+## Run from source
+
+With Git and Node.js 22.12+ installed, start the browser version in a fresh checkout.
+
+```sh
+git clone https://github.com/aEboli/GPT-Image2-Studio.git
+cd GPT-Image2-Studio
+npm ci --omit=dev
+npm start
+```
+
+Open **http://127.0.0.1:3600** and [configure your API](#api-setup). If the port is busy, run `$env:PORT="3601"` in PowerShell before starting. The optional Windows launcher `launch-studio.cmd` requires PowerShell 7.4+. You can run `npm start` without it.
+
+## Data and upgrades
+
+Let jobs finish, close Studio, and back up your settings, records, and outputs. Run the new installer or extract the portable version into a fresh folder. Replan a set to use the new caption options. Existing images stay in place.
+
+| What to back up | Default location |
+| --- | --- |
+| Windows desktop settings | `%APPDATA%\GPT-Image2-Studio\` |
+| Private server settings in source mode | The project’s `.local/` directory. Keep your browser’s local settings as well. |
+| Outputs and record indexes | `%USERPROFILE%\Pictures\` on Windows or the service account’s `~/Pictures/` on Linux. Include the dated folders and the `json/` index. |
+
+Set `IMAGE_STUDIO_OUTPUT_DIR` to choose another output directory. Keep `.env`, `.local/`, private assets, and request logs out of commits. Deployments using `vercel.json` use temporary storage. Verify streaming, job duration, and persistence before relying on them.
+
+## Linux server
+
+For a new deployment with Git and Node.js 22.12+ installed, run this command in the parent directory. Studio listens on the server’s loopback interface.
 
 ```bash
 git clone https://github.com/aEboli/GPT-Image2-Studio.git && cd GPT-Image2-Studio && npm ci --omit=dev && HOST=127.0.0.1 PORT=3600 NODE_ENV=production npm start
 ```
 
-`--omit=dev` skips Electron and development tools. These installation commands are for a new deployment; the destination directory must not already exist. See the end of this section for updates.
-
 <details>
-<summary>New server: install Node.js, Git, and the project together (Ubuntu / Debian)</summary>
+<summary>Install Git, Node.js, and Studio on Ubuntu or Debian</summary>
 
-The following example targets Ubuntu 22.04 / 24.04 and Debian 12. Paste the entire block as a regular user with `sudo` access. It installs Node.js 22 through the NodeSource repository and puts the project in `~/apps/GPT-Image2-Studio`:
+On Ubuntu 22.04 / 24.04 or Debian 12, use a regular account with `sudo` access. This script installs Node.js 22 from NodeSource and places the checkout in `~/apps/GPT-Image2-Studio`.
 
 ```bash
 bash <<'BASH'
@@ -67,18 +131,18 @@ BASH
 
 </details>
 
-The service listens at `http://127.0.0.1:3600` **on the server**. For personal remote access, run an SSH tunnel **on your own computer**, replacing `your-user@server-ip` with your server login:
+On your own computer, open an SSH tunnel. Replace `your-user@server-ip` with the server login.
 
 ```bash
 ssh -N -L 127.0.0.1:13600:127.0.0.1:3600 your-user@server-ip
 ```
 
-Keep the tunnel terminal open, visit **http://127.0.0.1:13600** in your local browser, and configure your API below. You do not need to open server port `3600`.
+Keep the tunnel open and visit **http://127.0.0.1:13600** locally. Leave port `3600` closed to the public internet.
 
 <details>
-<summary>Run in the background and start on boot (systemd)</summary>
+<summary>Start on boot with systemd</summary>
 
-Press `Ctrl+C` to stop the foreground trial run, enter the project directory on the server (`cd ~/apps/GPT-Image2-Studio` for the full installation example), and run this as the same regular user:
+Stop the foreground process with `Ctrl+C`. As the same user, open the project directory and run the script below.
 
 ```bash
 bash <<'BASH'
@@ -113,18 +177,18 @@ sudo systemctl status gpt-image2-studio --no-pager
 BASH
 ```
 
-Logs: `sudo journalctl -u gpt-image2-studio -f`. Restart: `sudo systemctl restart gpt-image2-studio`. Stop and disable startup: `sudo systemctl disable --now gpt-image2-studio`.
-
-This systemd configuration reads `.env` from the project root; `npm start` by itself does not. Restart after changing environment settings. If the Node.js or project path changes, update the unit file and run `sudo systemctl daemon-reload`.
+Use `sudo journalctl -u gpt-image2-studio -f` to follow logs. This service reads `.env` from the project root. Running `npm start` alone does not load it. Restart with `sudo systemctl restart gpt-image2-studio` after changing variables. Run `sudo systemctl daemon-reload` first if the unit file changed.
 
 </details>
 
+For domain access, authenticate users at the TLS reverse proxy. Set a strong fixed token in `IMAGE_STUDIO_REQUEST_TOKEN` on the server and have the proxy send it with each request. See the [security guide](./SECURITY.md).
+
 <details>
-<summary>Access through a domain (Nginx HTTPS reverse proxy)</summary>
+<summary>Set up an Nginx HTTPS reverse proxy</summary>
 
-Prerequisites: a domain and HTTPS certificate are configured, Nginx runs on the same server as Studio, and you have created `/etc/nginx/studio.htpasswd` with `htpasswd` for browser login. The proxy authenticates users; a separate fixed token authenticates backend requests.
+First configure a domain, a certificate, and Nginx on the Studio host. Create `/etc/nginx/studio.htpasswd` with `htpasswd` for browser login.
 
-Generate a token with this command, put its value in `IMAGE_STUDIO_REQUEST_TOKEN` in the project's `.env`, run `chmod 600 .env`, and restart the systemd service above:
+Generate a token, put it in `IMAGE_STUDIO_REQUEST_TOKEN` in the project’s `.env`, run `chmod 600 .env`, and restart the service.
 
 ```bash
 node -p "require('node:crypto').randomBytes(32).toString('hex')"
@@ -134,7 +198,7 @@ node -p "require('node:crypto').randomBytes(32).toString('hex')"
 IMAGE_STUDIO_REQUEST_TOKEN=replace-with-generated-token
 ```
 
-Add this `location` to the HTTPS `server` block that already has your certificate configured, replacing `replace-with-generated-token` with the same token:
+Add this `location` to the HTTPS `server` block. Replace the placeholder with the same token.
 
 ```nginx
 location / {
@@ -154,171 +218,21 @@ location / {
 }
 ```
 
-Run `sudo nginx -t && sudo systemctl reload nginx`, then visit the HTTPS domain. Streaming progress requires proxy buffering to be disabled; adjust the upload limit for your assets. Keep the loopback listener and do not expose port `3600` directly to the internet. Read the [security guide](./SECURITY.md) for authentication and token rules.
+Test and load the configuration with `sudo nginx -t && sudo systemctl reload nginx`. Leave buffering off for streaming progress and adjust the upload limit for your files.
 
 </details>
 
-On Linux, generated files default to the service user's `~/Pictures/`, and private configuration lives in the project's `.local/`; back up both. Set `IMAGE_STUDIO_OUTPUT_DIR` and `IMAGE_STUDIO_LOCAL_DATA_DIR` to customize these locations, using absolute paths in `.env`.
-
-To update an existing deployment, back up configuration and generated files, wait for generation jobs to finish, and stop the service before running `git pull --ff-only && npm ci --omit=dev` in the project directory. With the systemd setup above, stop it with `sudo systemctl stop gpt-image2-studio`, then run `sudo systemctl start gpt-image2-studio` after the update succeeds.
-
-### Source development (Windows)
-
-Use **Node.js 22.12+** for the full development checkout, including Electron. The standalone Node.js service supports Node.js 20+.
-
-```powershell
-git clone https://github.com/aEboli/GPT-Image2-Studio.git
-cd GPT-Image2-Studio
-cmd /c npm ci
-cmd /c npm start
-```
-
-Open **http://127.0.0.1:3600**. To use a different port, set `PORT` before starting:
-
-```powershell
-$env:PORT="3601"
-cmd /c npm start
-```
-
-On Windows, `launch-studio.cmd` provides a browser launcher and accepts `-Port 3601`. It requires PowerShell 7.4+ (`pwsh.exe`). The `npm start` and desktop app paths do not require PowerShell 7.
-
-## API setup
-
-Studio requires **your own API credentials and model access**. Model usage is billed by the provider you configure.
-
-1. Open **Configuration / 配置**. Use **CN / EN** to switch the interface language.
-2. Select a channel and enter its base URL, API key, and model name.
-3. Test the connection, fetch the available models if supported, and **save**.
-4. Open **Prompt-to-image**, enter a short prompt, and try one image at the default size.
-
-| Channel | Configuration |
-| --- | --- |
-| GPT · Route | A Responses connection with an image-generation tool. |
-| GPT · Direct | Separate image and text/vision connections; they can use different providers. |
-| Gemini | An image connection compatible with the selected Gemini route. |
-| Grok | A Grok image-generation/editing connection. |
-
-Text planning, analysis, and Listing drafts use the configured text/vision connection. A successful connection test verifies the model-list endpoint; check actual generation with the model and format you intend to use.
-
-See [API configuration](./docs/configuration.md) for channel fields, model mappings, environment variables, and troubleshooting. Available models and accepted formats depend on your provider and account.
-
-## Workflows
-
-| Workspace | What you can do |
-| --- | --- |
-| **Image creation** | Generate from prompts and references, enhance prompts, and manage queued tasks. |
-| **Image editing** | Edit a whole image or selected regions; transfer styles, blend references, and decompose product images. |
-| **Image-to-prompt** | Extract reusable subject, composition, and visual-style instructions from a reference. |
-| **Ecommerce sets** | Plan product and SKU images, create a coordinated set, and repair individual results. |
-| **Reference Suite** | Upload reference pages and photos of the same subject from multiple angles. Replace the subject in each reference while preserving its composition, scene, and original text by default. Choose the output format, ratio, and resolution, then compare each result with its reference under Assets. |
-| **Listing drafts** | Generate or regenerate selected records; review and copy multilingual titles and product copy. |
-| **Portraits** | Plan and generate a series from person, clothing, pose, and scene references. |
-| **Article illustrations** | Build a storyboard and coordinated illustrations from article content. |
-| **PPT** | Turn documents or a topic into slide images and export PPTX. |
-| **Asset library** | Browse, filter, inspect, download, and revisit saved results and generation records. |
-
-GPT prompt workflows offer PNG, JPG, WebP, GIF, and SVG controls where the configured model supports them. GIF/SVG requests have additional restrictions; ecommerce, portrait, article, and PPT image slots remain static workflows. See the [format and parameter reference](./docs/reference.md).
-
-### Ecommerce tools
-
-- **Temu workbook:** open the built-in editing workbench, maintain product and SKU fields, import Studio records explicitly, and export the template workbook. Batch quick export is available in the same panel.
-- **Product image collector:** optionally collect and review images from supported product pages in Chrome or Edge. Follow the [extension guide](./extensions/product-image-collector/README.md) to install it.
-- **Multilingual titles:** review English, German, Spanish, French, Italian, Polish, and Chinese titles when those translations are present. Non-title fields retain their existing language rules.
-
-Listing drafts and exported workbooks require review. Studio does not log in to a marketplace or publish products automatically.
-
-## Interface previews
-
-These are interface examples; sample content is not a guarantee of model output. Open a section to view its screenshot at full width.
+To update an existing installation, back up your data, stop the service, and run `git pull --ff-only && npm ci --omit=dev` in the project directory. Restart after it succeeds. With the unit above, use `sudo systemctl stop gpt-image2-studio` and `sudo systemctl start gpt-image2-studio`. Use `IMAGE_STUDIO_LOCAL_DATA_DIR` to change the private data directory. Choose absolute paths in `.env`.
 
 <details>
-<summary>Ecommerce set planning</summary>
+<summary>Troubleshoot DNS failures</summary>
 
-![Ecommerce set planning](./docs/images/creation-suite.jpg)
-
-</details>
-
-<details>
-<summary>Style transfer and image editing</summary>
-
-### Style transfer
-
-![Style transfer](./docs/images/style-transfer.jpg)
-
-### Image editing
-
-![Image editing](./docs/images/image-edit.jpg)
+The Node service tries the system’s `dns.lookup` first. Fallbacks include `223.5.5.5`, `1.1.1.1`, and the system DNS servers. Set `IMAGE_STUDIO_DISABLE_DNS_FALLBACK=1` to disable fallback or list custom servers in `IMAGE_STUDIO_DNS_FALLBACK_SERVERS` separated by commas, semicolons, or whitespace.
 
 </details>
 
-<details>
-<summary>Portraits, article illustrations, and PPT</summary>
+## Development and documentation
 
-### Portraits
+Run `npm ci` to install all development dependencies, then `npm run desktop` to open the desktop app or `npm run help` for the CLI. The [contribution guide](./CONTRIBUTING.md) covers tests, browser module synchronization, and releases.
 
-![Portrait workspace](./docs/images/portrait-mode.jpg)
-
-### Article illustrations
-
-![Article illustration workspace](./docs/images/article-illustration.jpg)
-
-### PPT
-
-![PPT workspace](./docs/images/ppt-generation.jpg)
-
-</details>
-
-<details>
-<summary>Asset gallery</summary>
-
-![Asset gallery](./docs/images/gallery.jpg)
-
-</details>
-
-## Data and deployment
-
-Local outputs default to `%USERPROFILE%\Pictures\YYYY-MM\MM-DD\`; record indexes normally live under `%USERPROFILE%\Pictures\json\`. Use `IMAGE_STUDIO_OUTPUT_DIR` to choose an output location. Desktop configuration lives under `%APPDATA%\GPT-Image2-Studio`; source-mode private service configuration lives in `.local/`.
-
-Credentials and saved assets stay in the selected runtime's storage. Prompts, reference images, and requests are sent to the API provider you configure. Keep `.env`, `.local/`, generated assets, and real request logs out of commits.
-
-The repository includes `vercel.json` for cloud deployment. Vercel runtime files use temporary storage: validate SSE, job duration, and persistence needs before relying on a hosted deployment. Local or desktop use is the default for persistent creative work.
-
-For remote access, put the loopback service behind an authenticated TLS **reverse proxy** and configure an explicit **fixed token** with `IMAGE_STUDIO_REQUEST_TOKEN`. The proxy must send that token on backend requests. Read the [security guide](./SECURITY.md) for Basic, Bearer, and `X-Image-Studio-Token` behavior.
-
-<details>
-<summary>DNS troubleshooting</summary>
-
-The Node service tries system `dns.lookup` first. On lookup failure, fallback candidates include `223.5.5.5`, `1.1.1.1`, and the system DNS servers. Set `IMAGE_STUDIO_DISABLE_DNS_FALLBACK=1` to disable fallback, or set `IMAGE_STUDIO_DNS_FALLBACK_SERVERS` to a comma-, semicolon-, or whitespace-separated list.
-
-</details>
-
-## Development
-
-```powershell
-cmd /c npm test
-cmd /c npm run sync:public-lib -- --check
-cmd /c npm run check:release
-cmd /c npx --no-install openspec validate --all --strict
-git diff --check
-```
-
-Use `npm run desktop` for Electron development and `npm run help` for the image-generation CLI. Desktop releases also require `npm run test:desktop-smoke` and `npm run build:desktop`.
-
-Changes to application behavior follow the [OpenSpec and contribution workflow](./CONTRIBUTING.md). Shared browser modules are maintained in `lib/` and synchronized into `public/lib/` with `npm run sync:public-lib`.
-
-## Documentation
-
-| Guide | Contents |
-| --- | --- |
-| [API configuration](./docs/configuration.md) | Connection setup, saved providers, environment variables, and troubleshooting. |
-| [Workflow and parameter reference](./docs/reference.md) | Formats, resolutions, workflow limits, and Temu export. |
-| [Windows desktop](./docs/windows-desktop.md) | Installation, portable use, data storage, and packaging. |
-| [Product image collector](./extensions/product-image-collector/README.md) | Browser extension setup and supported page collection. |
-| [Security](./SECURITY.md) · [Contributing](./CONTRIBUTING.md) | Trust boundaries, verification, and release maintenance. |
-| [Legacy browser installer](./docs/windows-installer.md) | Building the compatibility installer locally. |
-
-## Releases
-
-Current release notes: [v0.2.159](./docs/releases/v0.2.159.md). Download packages and check their SHA-256 values in [GitHub Releases](https://github.com/aEboli/GPT-Image2-Studio/releases/latest). Older notes remain in the [release archive](./docs/releases/) and [version history](./docs/history.md).
-
-Versions use `major.minor.patch` with a three-digit patch segment. Feature releases add `0.010`; ordinary updates add `0.001`. Use the maintained `release:major`, `release:minor`, `release:feature`, or `release:patch` command with `--summary`. A tagged release must pass `npm run check:release:strict` from a clean worktree.
+[Windows packaging](./docs/windows-desktop.md) · [Legacy browser installer](./docs/windows-installer.md) · [Release archive](./docs/releases/) · [Version history](./docs/history.md)

@@ -422,7 +422,7 @@ test("creation infographic rebuild option is passed through local planning, gene
   assert.match(server, /skuGenerationEnabled:\s*plan\.skuGenerationEnabled/);
   assert.match(server, /infographicRebuildEnabled:\s*plan\.infographicRebuildEnabled/);
   const repairHandler = server.match(/async function handleCreationRepair[\s\S]*?\r?\n}\r?\n\r?\nasync function handleGenerate/)?.[0] || "";
-  assert.match(repairHandler, /repairPlan = applyCreationPlanEvidenceRequirements\(buildCreationRepairPlan\(existingSet\)\)/);
+  assert.match(repairHandler, /repairPlan = applyCreationPlanEvidenceRequirements[(]savedPlan[)]/);
   assert.doesNotMatch(repairHandler, /skuGenerationEnabled:\s*formData\.get|infographicRebuildEnabled:\s*formData\.get/);
 });
 

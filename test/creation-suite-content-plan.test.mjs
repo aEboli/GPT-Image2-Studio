@@ -72,7 +72,7 @@ test("insufficient evidence yields explicit gaps rather than repeated scenes or 
   raw.usage_scenarios = [];
   const plan = buildCreationPlan(gloveAnalysisInput({ dimensionSpecs: "", productInsights: raw }));
   assert.ok(plan.warnings.some((warning) => warning.code === "suite-content-gap"));
-  assert.ok(plan.items.some((item) => item.evidenceBlocked && item.contentAssignment?.kind === "gap"));
+  assert.ok(plan.items.some((item) => !item.evidenceBlocked && item.contentAssignment?.kind === "gap"));
   assert.ok(plan.items.filter((item) => item.contentAssignment?.kind === "infographic" && !item.evidenceBlocked).length < 3);
   assert.equal(plan.items.some((item) => item.sceneAssignment), false);
 });
@@ -135,7 +135,7 @@ test("an explicit image count keeps automatic roles automatic until the user edi
 
 test("editing a prompt after preview preserves the prompt and clears only its automatic content gap", () => {
   const plan = buildCreationPlan(gloveAnalysisInput());
-  const missing = plan.items.find((item) => item.contentAssignment?.kind === "gap" && item.evidenceRequirement.code === "suite-content" && item.role.startsWith("scene-fit"));
+  const missing = plan.items.find((item) => item.contentAssignment?.kind === "gap" && item.role.startsWith("scene-fit"));
   assert.ok(missing);
   const prompt = "手动指定的不同使用画面";
   const edited = buildCreationSubmittedPlan({ effectivePlan: JSON.stringify(applyCreationPlanOverrides(plan, [{ itemId: missing.itemId, prompt }])) });
@@ -245,7 +245,7 @@ test("browser normalization and plan preview retain and display the assigned con
   const copy = refs.creationContentPlanList.children.flatMap((entry) => entry.children.map((child) => child.textContent)).join("\n");
   assert.match(copy, /卖点与证据总览/);
   assert.match(copy, /内置加热芯片/);
-  assert.match(copy, /缺少依据，跳过/);
+  assert.doesNotMatch(copy, /缺少依据，跳过/);
   assert.doesNotMatch(copy, /undefined|\[object Object\]/);
   const texts = (entry) => [entry.textContent, ...entry.children.flatMap(texts)];
   const evidenceCopy = refs.creationContentPlanList.children.flatMap(texts).join("\n");

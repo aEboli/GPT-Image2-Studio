@@ -1,5 +1,6 @@
 import { isFatalUpstreamError } from "./upstream-fatal-error.mjs";
 import { MAX_ITEM_UPSTREAM_ATTEMPTS } from "./studio-constants.mjs";
+import { getCreationMarketingDisplayItems } from "./creation-item-display.mjs";
 
 export const CREATION_AUTO_REPAIR_MAX_ATTEMPTS = 1;
 
@@ -11,7 +12,10 @@ function isReconciledMissingAsset(item = {}) {
   return Boolean(item.missingAsset || item.missing_asset);
 }
 
-export function getCreationIncompleteItems(set = {}) {
+export function getCreationIncompleteItems(set = {}, { manual = false } = {}) {
+  if (manual && set) return getCreationMarketingDisplayItems(set).filter((item) =>
+    isReconciledMissingAsset(item) || item.status !== "completed" || !item.filename || !hasCompletedCreationAsset(item),
+  );
   const items = Array.isArray(set?.items) ? set.items : [];
   return items.filter((item) => !item.evidenceBlocked && item.status !== "skipped" && (isReconciledMissingAsset(item) || item.status !== "completed" || !item.filename || !hasCompletedCreationAsset(item)));
 }
@@ -72,7 +76,7 @@ export function getCreationAutoRepairNotice({
 }
 
 export function getCreationCompletionFeedback(set = {}) {
-  const incompleteCount = getCreationIncompleteItems(set).length;
+  const incompleteCount = getCreationIncompleteItems(set, { manual: true }).length;
   const skippedCount = (set?.items || []).filter((item) => item.evidenceBlocked || item.status === "skipped").length;
   return incompleteCount > 0
     ? { message: `套图生成结束，仍有 ${incompleteCount} 个项目未完成，可手动补齐。`, tone: "error" }

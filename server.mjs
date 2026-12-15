@@ -207,6 +207,7 @@ import {
   hydrateCreationRepairSkuSubjects,
   refreshCreationRepairItemsFromPlan,
   resolveCreationRepairGenerationConfig,
+  restoreCreationMissingMarketingSlots,
   selectCreationRepairItems,
 } from "./lib/creation-repair.mjs";
 import { buildCreationRelativeDir, createCreationSetStore } from "./lib/creation-store.mjs";
@@ -5377,7 +5378,9 @@ async function handleCreationGenerate(request, response) {
         const isNewCarousel = plan.marketingPlan.contractVersion === CREATION_MARKETING_CAROUSEL_CONTRACT;
         const planningContractVersion = isNewCarousel ? CREATION_MARKETING_CAROUSEL_CONTRACT
           : planVersion >= 6 ? Math.min(Math.floor(planVersion) + 1, CREATION_MARKETING_CONTRACT_VERSION) : 6;
-        if (plan.marketingPlan.inputFingerprint !== creationMarketingInputFingerprint(input, referenceImages, { planningContractVersion })) throw new Error("商品资料或规划条件已变化，请重新预览 AI 整套营销提示词。");
+        const fingerprintInput = isNewCarousel && !Object.prototype.hasOwnProperty.call(input, "carouselTextPolicy")
+          ? { ...input, carouselTextPolicy: plan.marketingPlan.carouselTextPolicy || "scene-copy" } : input;
+        if (plan.marketingPlan.inputFingerprint !== creationMarketingInputFingerprint(fingerprintInput, referenceImages, { planningContractVersion })) throw new Error("商品资料或规划条件已变化，请重新预览 AI 整套营销提示词。");
         if (isNewCarousel) {
           for (const item of plan.items.filter(({ itemKind }) => itemKind === "carousel")) {
             if (item.marketingAssignment?.contractVersion !== CREATION_MARKETING_CAROUSEL_CONTRACT
@@ -6594,10 +6597,17 @@ async function runCreationRepair(request, response, formData, setId) {
     const promptOverride = formData.get("promptOverride");
     const marketingCopyOverride = formData.get("marketingCopyOverride");
     const automaticRepair = isAutomaticCreationRepair(formData);
+    const scope = formData.get("scope");
+    const savedPlan = buildCreationRepairPlan(existingSet);
+    if (!automaticRepair && !repairItemId && scope === "incomplete") {
+      const restored = restoreCreationMissingMarketingSlots(existingSet, savedPlan, referenceImages);
+      if (restored.length) items = [...items, ...restored];
+    }
     let repairItems = hydrateCreationRepairSkuSubjects(
-      selectCreationRepairItems(existingSet, {
+      selectCreationRepairItems({ ...existingSet, items }, {
         itemId: repairItemId,
-        scope: formData.get("scope"),
+        scope,
+        manual: !automaticRepair,
       }),
       existingSet,
     );
@@ -6612,30 +6622,8 @@ async function runCreationRepair(request, response, formData, setId) {
     }
 
     for (const item of repairItems) resolveCreationRepairGenerationConfig(item, generationConfig);
-    repairPlan = applyCreationPlanEvidenceRequirements(buildCreationRepairPlan(existingSet));
+    repairPlan = applyCreationPlanEvidenceRequirements(savedPlan);
     repairItems = refreshCreationRepairItemsFromPlan(repairItems, repairPlan);
-    const blockedRepairItems = repairItems.filter((item) => item.evidenceBlocked);
-    repairItems = repairItems.filter((item) => !item.evidenceBlocked);
-    if (blockedRepairItems.length > 0) {
-      for (const item of blockedRepairItems) {
-        items = updateCreationItems(items, item.itemId, {
-          evidenceBlocked: true, evidenceRequirement: item.evidenceRequirement,
-          ...(item.status !== "completed" ? { status: "skipped", error: "" } : {}),
-        });
-        writeSseEvent(response, "item_status", {
-          setId, itemId: item.itemId, stage: "missing-evidence", blocked: true, evidenceRequirement: item.evidenceRequirement,
-          message: item.evidenceRequirement?.message || "缺少商品依据，已跳过生成。",
-        });
-      }
-      if (repairItems.length === 0) {
-        const skippedSet = await creationSetStore.saveManifest({
-          ...existingSet, items, effectivePlan: repairPlan, status: getCreationSetStatus(items), updatedAt: new Date().toISOString(),
-        });
-        writeSseEvent(response, "plan", { setId, items: skippedSet.items });
-        writeSseEvent(response, "error", { message: blockedRepairItems[0].evidenceRequirement?.message || "缺少商品依据，补图已拦截。" });
-        return;
-      }
-    }
     if (repairItemId) {
       repairItems = repairItems.map((item) =>
         applyCreationRepairOverrides(item, {
@@ -6674,6 +6662,9 @@ async function runCreationRepair(request, response, formData, setId) {
         updateCreationItems(nextItems, item.itemId, {
           prompt: item.prompt,
           marketingCopy: item.marketingCopy,
+          enabled: item.enabled,
+          evidenceBlocked: item.evidenceBlocked,
+          evidenceRequirement: item.evidenceRequirement,
           status: "queued",
           error: "",
           ...(!automaticRepair ? clearCreationOriginalResponseRecoveryPatch() : {}),

@@ -676,6 +676,7 @@ test("creation suite queue keeps draft infographic rebuild items without changin
     refs: {
       creationDimensionSpecsInput: { value: "" },
       creationInfographicRebuildEnabledInput: { checked: true },
+      creationSkuGenerationEnabledInput: { checked: false },
       creationVisualLanguageInput: { value: "classic-commercial" },
     },
     sellingPoints: [],

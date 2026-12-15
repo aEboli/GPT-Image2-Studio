@@ -149,6 +149,37 @@ test("direct suite generation and repair use unique client request IDs", async (
   assert.equal(new Set(ids).size, ids.length);
 });
 
+test("manual repair submits 19 missing marketing slots and preserves the original seventeenth image", async () => {
+  const seeded = await seed("historic-one-of-twenty");
+  assertSaved(await repair(seeded, 0, "original-seventeenth-image"));
+  const initial = await store.readManifest(seeded.setId);
+  const original = { ...initial.items[0], marketingAssignment: { sourceIndex: 17 } };
+  const originalPath = join(root, "output", original.relativePath);
+  const originalBytes = await readFile(originalPath);
+  const marketingPlan = {
+    validation: { requestedCount: 20, acceptedCount: 1, missingCount: 19 },
+    selectedRoles: Array.from({ length: 20 }, (_, index) => index === 0 ? "hero" : "multi-angle"),
+  };
+  const history = await store.saveManifest({
+    ...initial, promptPlanningMode: "ai-batch", marketingPlan, items: [original],
+    effectivePlan: { ...plan, imageCount: 1, promptPlanningMode: "ai-batch", marketingPlan, items: [original], slots: [original] },
+  });
+  const start = requests.length;
+  const options = { fields: { itemId: "", scope: "incomplete", generationConcurrency: 4 } };
+  const events = await repair(history, 0, "restore-missing-slots", options);
+  assert.equal(events.filter(({ name }) => name === "item_saved").length, 19, JSON.stringify(events.filter(({ name }) => name === "error" || name === "item_failed")));
+  assert.equal(requests.length - start, 19);
+  const complete = await store.readManifest(history.setId);
+  assert.equal(complete.items.length, 20);
+  assert.deepEqual(complete.items.map(({ marketingAssignment }) => marketingAssignment.sourceIndex).sort((a, b) => a - b), Array.from({ length: 20 }, (_, index) => index + 1));
+  const preserved = complete.items.find(({ marketingAssignment }) => marketingAssignment.sourceIndex === 17);
+  assert.equal(preserved.itemId, original.itemId);
+  assert.equal(preserved.relativePath, original.relativePath);
+  assert.deepEqual(await readFile(originalPath), originalBytes);
+  await repair(complete, 0, "already-complete", options);
+  assert.equal(requests.length - start, 19);
+});
+
 test("repair rejects a different provider before sending credentials or changing the saved set", async () => {
   const set = await seed("provider-mismatch");
   const original = await readFile(store.manifestPath(set.setId), "utf8");
