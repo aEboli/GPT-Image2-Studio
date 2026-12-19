@@ -121,8 +121,10 @@ import { runWithConcurrency } from "./lib/limited-concurrency.mjs";
 import { getFatalUpstreamAbortMessage, isFatalUpstreamError } from "./lib/upstream-fatal-error.mjs";
 import {
   buildCreationItemGenerationPrompt,
+  getCreationSizeComparison,
   resolveCreationItemGenerationParameters,
 } from "./lib/creation-generation-parameters.mjs";
+import { renderCreationSizeComparison } from "./lib/creation-size-comparison-render.mjs";
 import { buildImageEditPrompt } from "./lib/image-edit-prompt.mjs";
 import { buildCreationGenerationSnapshot } from "./lib/creation-generation-snapshot.mjs";
 import {
@@ -636,6 +638,16 @@ function writeCreationItemFinalImage(response, { setId, itemId, base64, format, 
     ...(partialImageFallback ? { partialImageFallback: true } : {}),
     ...meta,
   });
+}
+
+async function finishCreationSizeImage(response, { table, buffer, setId, itemId, format, parameters, generationResult: { partialImageFallbackUsed } }) {
+  const rendered = await renderCreationSizeComparison(buffer, table, format);
+  writeCreationItemFinalImage(response, {
+    setId, itemId, format, base64: rendered.toString("base64"),
+    partialImageFallback: partialImageFallbackUsed === true,
+    meta: { ratio: parameters.ratioOption.value, effectiveSize: parameters.finalSize, targetLanguage: parameters.targetLanguage },
+  });
+  return rendered;
 }
 
 // Mid-generation previews are the same ~2 MB single-line hazard as the final image.
@@ -5516,6 +5528,7 @@ async function handleCreationGenerate(request, response) {
         await waitForResponseSessionTaskSlot(clientSessionId, taskId, generationRequestScope, response, { maxParallelTasks: generationConcurrency, controls });
         slotClaimed = true;
         const itemReferenceImages = buildCreationItemReferenceImages(item, referenceImages, referenceImageRoles);
+        const sizeTable = getCreationSizeComparison(item);
         const finalPrompt = buildCreationItemGenerationPrompt(item.prompt, itemGenerationParameters, item, {
           hasReferenceImages: itemReferenceImages.length > 0,
           hasPrimaryProductImage: getCreationItemProductAnchor(item, itemReferenceImages, referenceImageRoles) === itemReferenceImages[0],
@@ -5636,6 +5649,7 @@ async function handleCreationGenerate(request, response) {
 
             if (event.type === "final_image") {
               finalBase64 = event.base64;
+              if (sizeTable) return;
               writeCreationItemFinalImage(response, {
                 setId,
                 itemId: item.itemId,
@@ -5657,6 +5671,10 @@ async function handleCreationGenerate(request, response) {
           throw new Error("上游响应结束，但没有拿到最终图片。");
         }
 
+        const buffer = decodeAndValidateGeneratedImage(finalBase64, "套图生成结果");
+        const imageBuffer = sizeTable ? await finishCreationSizeImage(response, {
+          table: sizeTable, buffer, setId, itemId: item.itemId, format: finalFormat, parameters: itemGenerationParameters, generationResult,
+        }) : buffer;
         const generationCompletedAt = new Date().toISOString();
         const generationDurationMs = Math.max(0, Date.now() - generationStartedAtMs);
         const savedSize = generationResult.effectiveSize || itemGenerationParameters.finalSize;
@@ -5670,7 +5688,7 @@ async function handleCreationGenerate(request, response) {
           outputDir,
           relativeDir: creationRelativeDir,
           filename,
-          imageBuffer: decodeAndValidateGeneratedImage(finalBase64, "套图生成结果"),
+          imageBuffer,
           metadata: {
             partialImageFallback: generationResult.partialImageFallbackUsed === true,
             prompt: finalPrompt,
@@ -6738,6 +6756,7 @@ async function runCreationRepair(request, response, formData, setId) {
         await waitForResponseSessionTaskSlot(clientSessionId, taskId, generationRequestScope, response, { maxParallelTasks: generationConcurrency, controls });
         slotClaimed = true;
         const itemReferenceImages = buildCreationItemReferenceImages(repairItem, referenceImages, referenceImageRoles);
+        const sizeTable = getCreationSizeComparison(repairItem);
         const finalPrompt = buildCreationItemGenerationPrompt(repairItem.prompt, itemGenerationParameters, repairItem, {
           hasReferenceImages: itemReferenceImages.length > 0,
           hasPrimaryProductImage: getCreationItemProductAnchor(repairItem, itemReferenceImages, referenceImageRoles) === itemReferenceImages[0],
@@ -6854,6 +6873,7 @@ async function runCreationRepair(request, response, formData, setId) {
 
             if (event.type === "final_image") {
               finalBase64 = event.base64;
+              if (sizeTable) return;
               writeCreationItemFinalImage(response, {
                 setId,
                 itemId: item.itemId,
@@ -6870,6 +6890,10 @@ async function runCreationRepair(request, response, formData, setId) {
           throw new Error("上游响应结束，但没有拿到最终图片。");
         }
 
+        const buffer = decodeAndValidateGeneratedImage(finalBase64, "套图修复结果");
+        const imageBuffer = sizeTable ? await finishCreationSizeImage(response, {
+          table: sizeTable, buffer, setId, itemId: item.itemId, format: itemFormat, parameters: itemGenerationParameters, generationResult,
+        }) : buffer;
         const generationCompletedAt = new Date().toISOString();
         const generationDurationMs = Math.max(0, Date.now() - generationStartedAtMs);
         const savedSize = generationResult.effectiveSize || itemGenerationParameters.finalSize;
@@ -6883,7 +6907,7 @@ async function runCreationRepair(request, response, formData, setId) {
           outputDir,
           relativeDir,
           filename,
-          imageBuffer: decodeAndValidateGeneratedImage(finalBase64, "套图修复结果"),
+          imageBuffer,
           metadata: {
             partialImageFallback: generationResult.partialImageFallbackUsed === true,
             prompt: finalPrompt,
