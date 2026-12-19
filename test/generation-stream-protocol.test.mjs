@@ -248,11 +248,11 @@ test("creation routes never inline a full preview in one SSE event", async () =>
     end: index + 1 < starts.length ? starts[index + 1].line : lines.length,
   }));
 
-  // A creation route is any handler that chunks its final image. Those same routes
-  // must chunk their previews: a ~2 MB preview on one line truncates identically.
+  // Only request handlers stream previews. Final-image helpers also chunk output.
+  // A ~2 MB preview on one line truncates just like an unchunked final image.
   const creationRoutes = functions.filter(
     (fn) =>
-      fn.name !== "writeCreationItemFinalImage" &&
+      /\(request,\s*response\b/.test(lines[fn.line]) &&
       lines.slice(fn.line, fn.end).some((line) => line.includes("writeCreationItemFinalImage(response, {")),
   );
 
