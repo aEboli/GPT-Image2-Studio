@@ -676,6 +676,54 @@ test("direct image generation forwards an AbortSignal to the request and image U
   assert.equal(result.finalImageBase64, "iVBORw==");
 });
 
+test("direct image generation reports receipt of headers before reading the 4K response body", async () => {
+  const events = [];
+  const result = await requestDirectImageGeneration({
+    baseUrl: "https://relay.example.test/v1",
+    apiKey: "test-key",
+    prompt: "4K square",
+    size: "2880x2880",
+    quality: "high",
+    imageModel: "gpt-image-2.6-flare",
+    onEvent: (event) => events.push(event.stage || event.type),
+    async fetchImpl() {
+      return {
+        ok: true,
+        status: 200,
+        async text() {
+          events.push("reading_body");
+          return JSON.stringify({ data: [{ b64_json: "aW1hZ2U=" }] });
+        },
+      };
+    },
+  });
+
+  assert.deepEqual(events, ["connecting", "waiting_final", "reading_body", "final_image"]);
+  assert.equal(result.finalImageBase64, "aW1hZ2U=");
+});
+
+test("direct image generation identifies interrupted HTTP 200 bodies without resubmitting", async () => {
+  const interruption = new TypeError("terminated", { cause: new Error("ECONNRESET") });
+  let requests = 0;
+  await assert.rejects(requestDirectImageGeneration({
+    baseUrl: "https://relay.example.test/v1",
+    apiKey: "test-key",
+    prompt: "4K square",
+    size: "2880x2880",
+    quality: "high",
+    imageModel: "gpt-image-2.6-flare",
+    async fetchImpl() {
+      requests++;
+      return { ok: true, status: 200, async text() { throw interruption; } };
+    },
+  }), (error) => {
+    assert.match(error.message, /HTTP 200.*回传中断.*ECONNRESET/);
+    assert.equal(error.cause, interruption);
+    return true;
+  });
+  assert.equal(requests, 1);
+});
+
 test("direct image generation aborts a hanging upstream request when timeoutMs is set", async () => {
   let requestSignal;
 

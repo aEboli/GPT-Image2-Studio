@@ -1,6 +1,6 @@
 # Windows 安装包说明
 
-`GPT-Image2-Studio-Setup-v0.2.169.exe` 是 Windows 自解压安装包，由系统自带 `iexpress.exe` 生成。这个兼容包仅保留本地构建方式，不随 `v0.2.169` GitHub Release 提供；当前发布请使用 [Windows 桌面程序](./windows-desktop.md) 的 NSIS 安装包或免安装 ZIP。
+`GPT-Image2-Studio-Setup-v0.2.170.exe` 是 Windows 自解压安装包，由系统自带 `iexpress.exe` 生成。这个兼容包仅保留本地构建方式，不随 `v0.2.170` GitHub Release 提供；当前发布请使用 [Windows 桌面程序](./windows-desktop.md) 的 NSIS 安装包或免安装 ZIP。
 
 这个兼容安装包启动后会在默认浏览器中打开工作台。需要独立窗口、任务栏身份和标准 NSIS 卸载体验时，请使用 [Windows 桌面程序](./windows-desktop.md)。
 

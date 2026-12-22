@@ -4,11 +4,11 @@
 
 **Turn product photos into a set of images and a multilingual listing.** Review the composition, copy, and references for each shot before you generate a batch. If you already have a layout, replace the product one page at a time. The same Windows and browser workbench also handles photo edits, article illustrations, and slide decks.
 
-Current version: `v0.2.169`
+Current version: `v0.2.170`
 
-[![Release](https://img.shields.io/badge/version-v0.2.169-2563eb.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest) [![CI](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml/badge.svg)](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/badge/version-v0.2.170-2563eb.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest) [![CI](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml/badge.svg)](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml)
 
-**[Download for Windows](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Desktop-Setup-v0.2.169-x64.exe)** · [Portable ZIP](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Portable-v0.2.169-x64.zip) · [Run from source](#run-from-source) · [Linux server](#linux-server) · [Quick start](#quick-start)
+**[Download for Windows](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Desktop-Setup-v0.2.170-x64.exe)** · [Portable ZIP](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Portable-v0.2.170-x64.zip) · [Run from source](#run-from-source) · [Linux server](#linux-server) · [Quick start](#quick-start)
 
 > **Bring your own API endpoint, key, and model access.** Studio runs on your computer or server. It sends the prompts, images, and document content needed for each request to the provider you configure. That provider bills for usage.
 
@@ -33,6 +33,8 @@ Both Windows x64 downloads include the runtime. Install the desktop app and open
 
 The connection test checks the model list. If it succeeds but generation fails, open **Settings → Generation Log** and check model access, the endpoint path, and the output format against the [configuration guide](./docs/configuration.md).
 
+If a 4K image transfer stops after the provider reports success, check the provider’s usage log before trying again. A new request may incur another charge. If Studio and your own image gateway run on the same host, you can use the gateway’s loopback address in **GPT · Direct Mode** to avoid routing large responses over the public internet.
+
 ## Create a product set
 
 Suppose you have front and side photos of the mug and a close-up of its rim. Choose a workflow based on how much of the design you already have.
@@ -49,7 +51,7 @@ In **Product Suite**, enable AI marketing prompts and work through the set.
 3. **Generate and track progress.** Studio fills gaps in the shot list using the product information you supplied. For older sets with recorded gaps, open **Suite Records** and select **补齐未完成项**. This sends new requests for missing images and keeps completed images.
 4. **Check and export.** Verify product details, text, and marketplace requirements before drafting a multilingual listing. For Temu, import the records into the spreadsheet workbench, complete the SKU fields, and export an `.xlsx` file. Publish from your store account.
 
-See what changed in [v0.2.169](./docs/releases/v0.2.169.md) · [Formats, counts, and export limits](./docs/reference.md) · [Chrome / Edge product image collector](./extensions/product-image-collector/README.md)
+See what changed in [v0.2.170](./docs/releases/v0.2.170.md) · [Formats, counts, and export limits](./docs/reference.md) · [Chrome / Edge product image collector](./extensions/product-image-collector/README.md)
 
 ## Other workflows
 

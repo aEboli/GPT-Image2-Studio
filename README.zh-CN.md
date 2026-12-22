@@ -4,11 +4,11 @@
 
 **把一组商品照片做成主图、场景图和多语言 Listing。** 你可以先检查每张图的构图、文案和参考素材，再批量生成。已有想沿用的版式时，也可以按参考页逐张替换商品。工作台支持 Windows 桌面和浏览器，还能用来修图、画文章插图和制作 PPT。
 
-当前版本：`v0.2.169`
+当前版本：`v0.2.170`
 
-[![发行版](https://img.shields.io/badge/version-v0.2.169-2563eb.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest) [![CI](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml/badge.svg)](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml)
+[![发行版](https://img.shields.io/badge/version-v0.2.170-2563eb.svg)](https://github.com/aEboli/GPT-Image2-Studio/releases/latest) [![CI](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml/badge.svg)](https://github.com/aEboli/GPT-Image2-Studio/actions/workflows/ci.yml)
 
-**[下载 Windows 安装包](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Desktop-Setup-v0.2.169-x64.exe)** · [便携 ZIP](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Portable-v0.2.169-x64.zip) · [源码启动](#源码启动) · [Linux 服务器](#linux-服务器) · [快速开始](#快速开始)
+**[下载 Windows 安装包](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Desktop-Setup-v0.2.170-x64.exe)** · [便携 ZIP](https://github.com/aEboli/GPT-Image2-Studio/releases/latest/download/GPT-Image2-Studio-Portable-v0.2.170-x64.zip) · [源码启动](#源码启动) · [Linux 服务器](#linux-服务器) · [快速开始](#快速开始)
 
 > **使用前请准备自己的 API 地址、密钥和模型权限。** 应用在本机或自建服务器上运行。生成时，所需的提示词、图片和文档内容会发送给你配置的服务商，费用由服务商收取。
 
@@ -33,6 +33,8 @@ Windows x64 的两个版本都自带运行环境。日常使用可下载安装�
 
 连接测试只检查模型列表。若测试通过但生图失败，打开 **配置 → 生成日志**，对照 [API 配置教程](./docs/configuration.zh-CN.md)检查模型权限、接口路径和输出格式。
 
+若上游显示成功但 4K 图片回传中断，请先核对上游用量记录，重新生成可能再次扣费。如果工作台服务和自建生图网关运行在同一台机器上，可在 **GPT · 直接调用模式** 中将生图地址设为网关的本机回环地址，避免大图绕行公网。
+
 ## 做一套商品图
 
 假设你有一只杯子的正面图、侧面图和杯沿细节图。先决定是让工作台规划画面，还是沿用现有设计。
@@ -49,7 +51,7 @@ Windows x64 的两个版本都自带运行环境。日常使用可下载安装�
 3. **确认后生成**。在「任务」里跟踪进度。模型漏排的画面会根据本次商品资料补上提示词。若旧套图保留了缺图记录，打开「套图记录」并选择「补齐未完成项」，已完成的图片会保留。补图会发起新的生图请求。
 4. **复核和导出**。核对实物、文字和目标站点的要求，再生成多语言 Listing 草稿。需要 Temu 表格时，可从套图记录进入工作台，导入记录、补齐 SKU 字段并导出 `.xlsx`。商品发布由你在店铺端完成。
 
-本版改动与升级说明见 [v0.2.169](./docs/releases/v0.2.169.md) · [格式、张数和导出限制](./docs/reference.zh-CN.md) · [Chrome / Edge 商品图采集插件](./extensions/product-image-collector/README.md)
+本版改动与升级说明见 [v0.2.170](./docs/releases/v0.2.170.md) · [格式、张数和导出限制](./docs/reference.zh-CN.md) · [Chrome / Edge 商品图采集插件](./extensions/product-image-collector/README.md)
 
 ## 其他工作流
 
